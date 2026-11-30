@@ -1,157 +1,164 @@
-
-<!DOCTYPE html>
-<html lang="en">
+<html xmlns:v="urn:schemas-microsoft-com:vml">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Browser Hack by Sara</title>
-
+<title>moving objects - Browser Hack by Sara Nouira</title>
 <style>
-:root{
---gold:#dfc184;
---gold2:#fceea7;
---red:#c8102e;
---dred:#5a0000;
---ink:#0b0b0b;
-}
+ v\:* {BEHAVIOR: url(#default#VML)}
 
-*{box-sizing:border-box}
+ :root {
+   --bg-dark: #090203;
+   --bg-crimson: #230408;
+   --panel-bg: rgba(20, 3, 6, 0.94);
+   --console-bg: #070102;
+   --gold-bright: #ffd76e;
+   --gold-trim: #cfa038;
+   --gold-border: #7d5916;
+   --crimson-accent: #ff1e38;
+   --text-light: #f9ecee;
+   --text-dim: #cfa9ae;
+   --led-green: #2cff75;
+   --led-amber: #ffaa1d;
+   --led-red: #ff2442;
+ }
 
-body{
-margin:0;
-padding:24px;
-color:#f2ebd9;
-font-family:'Times New Roman',Georgia,serif;
-background:radial-gradient(circle at 20% 0,#2a0505,#0b0b0b 55%,#1a0000);
-min-height:100%;
-}
+ body {
+   margin: 0;
+   padding: 24px;
+   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+   color: var(--text-light);
+   background:
+     radial-gradient(circle at 12% 8%, rgba(255, 30, 56, 0.24), transparent 40%),
+     radial-gradient(circle at 88% 12%, rgba(207, 160, 56, 0.16), transparent 38%),
+     linear-gradient(160deg, var(--bg-dark) 0%, var(--bg-crimson) 55%, #120204 100%);
+   border: 3px solid var(--gold-trim);
+   box-shadow:
+     inset 0 0 0 3px rgba(125, 89, 22, 0.55),
+     inset 0 0 45px rgba(255, 20, 45, 0.18);
+   min-height: 100vh;
+   box-sizing: border-box;
+ }
 
-.container{
-position:relative;
-max-width:1080px;
-margin:auto;
-background:rgba(17,17,17,.92);
-padding:30px;
-border-radius:18px;
-border:2px solid var(--gold);
-}
+ .led-bar {
+   display: inline-flex;
+   align-items: center;
+   gap: 14px;
+   padding: 8px 14px;
+   margin-bottom: 14px;
+   background: #140205;
+   border: 1px solid var(--gold-trim);
+   border-radius: 6px;
+   box-shadow: 0 0 14px rgba(255, 30, 56, 0.25), inset 0 0 10px rgba(0, 0, 0, 0.8);
+   font-family: Consolas, monospace;
+   font-size: 12px;
+   letter-spacing: 0.08em;
+   color: var(--gold-bright);
+ }
 
-h1{
-margin:0 0 6px;
-text-align:center;
-padding:24px;
-border-radius:12px;
-letter-spacing:4px;
-color:var(--gold2);
-background:linear-gradient(135deg,#8b0000,#3a0101);
-border:1px solid var(--gold);
-text-shadow:0 0 10px gold,0 0 24px crimson;
-}
+ .led {
+   display: inline-block;
+   width: 9px;
+   height: 9px;
+   margin-right: 5px;
+   border-radius: 50%;
+   animation: blinkLed 2s infinite ease-in-out;
+ }
 
-.neon{
-text-align:center;
-font-size:1.3rem;
-color:var(--red);
-letter-spacing:6px;
-text-transform:uppercase;
-text-shadow:0 0 6px #ff2040,0 0 18px #ff2040;
-margin:14px 0;
-}
+ .led.green {
+   background: var(--led-green);
+   box-shadow: 0 0 8px var(--led-green), 0 0 14px var(--led-green);
+ }
 
-h3{
-color:var(--gold);
-text-shadow:0 0 8px rgba(223,193,132,.5);
-}
+ .led.amber {
+   background: var(--led-amber);
+   box-shadow: 0 0 8px var(--led-amber), 0 0 14px var(--led-amber);
+   animation-delay: 0.5s;
+ }
 
-p,.note{
-line-height:1.7;
-color:#dcd0bc;
-}
+ .led.red {
+   background: var(--led-red);
+   box-shadow: 0 0 8px var(--led-red), 0 0 14px var(--led-red);
+   animation-delay: 1s;
+ }
 
-.note{
-background:#161313;
-border-left:4px solid var(--red);
-padding:14px 18px;
-border-radius:8px;
-}
+ @keyframes blinkLed {
+   0%, 100% { opacity: 1; }
+   50% { opacity: 0.4; }
+ }
 
-input[type=button]{
-background:linear-gradient(135deg,#a40000,#660000);
-color:var(--gold2);
-border:1px solid var(--gold);
-padding:10px 14px;
-margin:4px;
-border-radius:8px;
-cursor:pointer;
-font-weight:bold;
-font-family:inherit;
-box-shadow:0 0 8px rgba(220,20,60,.45);
-}
+ b {
+   font-size: 24px;
+   letter-spacing: 0.04em;
+   color: var(--gold-bright);
+   text-shadow: 0 0 12px rgba(255, 215, 110, 0.35), 0 2px 6px #000;
+   border-bottom: 2px solid var(--gold-trim);
+   padding-bottom: 3px;
+ }
 
-input[type=button]:hover{
-background:linear-gradient(135deg,var(--gold),#b28c51);
-color:#0b0b0b;
-}
+ h3 {
+   color: var(--gold-bright);
+   letter-spacing: 0.05em;
+   text-transform: uppercase;
+   border-left: 4px solid var(--crimson-accent);
+   padding-left: 10px;
+   margin-top: 22px;
+ }
 
-textarea,input[type=text]{
-width:100%;
-padding:12px;
-border:1px solid var(--gold);
-border-radius:8px;
-background:#1a1a1a;
-color:var(--gold2);
-font-family:monospace;
-margin:4px 0;
-}
+ form {
+   background: var(--panel-bg);
+   border: 1px solid var(--gold-trim);
+   border-radius: 8px;
+   padding: 14px;
+   margin: 12px 0;
+   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75), inset 0 0 18px rgba(255, 30, 56, 0.1);
+ }
 
-textarea:focus,input[type=text]:focus{
-outline:none;
-box-shadow:0 0 14px var(--gold);
-}
+ input[type=text],
+ textarea {
+   background: var(--console-bg);
+   color: #ffe2e6;
+   border: 1px solid var(--gold-border);
+   border-radius: 5px;
+   padding: 7px 10px;
+   font-family: Consolas, monospace;
+   font-size: 13px;
+   margin-bottom: 8px;
+   box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.9);
+ }
 
-.stage{
-position:relative;
-height:300px;
-border:2px solid var(--gold);
-border-radius:14px;
-overflow:hidden;
-margin:16px 0;
-background:#111;
-box-shadow:0 0 15px rgba(223,193,132,.2);
-}
+ input[type=text]:focus,
+ textarea:focus {
+   outline: none;
+   border-color: var(--gold-bright);
+   box-shadow: 0 0 10px rgba(255, 215, 110, 0.35);
+ }
 
-#myPic1{
-position:absolute;
-left:50%;
-top:50%;
-transform:translate(-50%,-50%);
-width:90%;
-height:90%;
-object-fit:contain;
-border-radius:8px;
-}
+ input[type=button] {
+   background: linear-gradient(180deg, #570712 0%, #240207 100%);
+   color: var(--gold-bright);
+   border: 1px solid var(--gold-trim);
+   border-radius: 5px;
+   padding: 7px 11px;
+   margin: 3px 2px;
+   font-family: Consolas, monospace;
+   font-size: 12px;
+   font-weight: bold;
+   cursor: pointer;
+   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 215, 110, 0.25);
+   transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+ }
 
-.bar{
-display:flex;
-gap:10px;
-flex-wrap:wrap;
-align-items:center;
-}
+ input[type=button]:hover {
+   border-color: var(--gold-bright);
+   color: #ffffff;
+   background: linear-gradient(180deg, #7d0a1a 0%, #38040b 100%);
+   box-shadow: 0 0 12px rgba(255, 215, 110, 0.4), 0 0 16px rgba(255, 30, 56, 0.35);
+   transform: translateY(-1px);
+ }
 
-.stat{
-color:var(--gold);
-font-size:.9rem;
-margin-left:auto;
-}
-
-.back{
-font-size:25px!important;
-}
-
-.grid{
-display:flex;
-flex-wrap:wrap;
-}
+ #move1 {
+   border: 2px solid var(--gold-bright);
+   border-radius: 6px;
+   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), 0 0 16px rgba(255, 30, 56, 0.35);
+ }
 </style>
 
 <script>
@@ -159,25 +166,42 @@ document.name="myDocument"
 window.name="myWindow"
 document.cookie = "cookieName=fred"
 
+
 var splitIndex = 0;
-var splitArray = [];
+var splitArray = new Array();
 
 function splits(string,text) {
     var strLength = string.length, txtLength = text.length;
     if ((strLength == 0) || (txtLength == 0)) return;
+
     var i = string.indexOf(text);
     if ((!i) && (text != string.substring(0,txtLength))) return;
-    if (i == -1) { splitArray[splitIndex++] = string; return; }
+    if (i == -1) {
+        splitArray[splitIndex++] = string;
+        return;
+    }
+
     splitArray[splitIndex++] = string.substring(0,i);
-    if (i+txtLength < strLength) splits(string.substring(i+txtLength,strLength),text);
+    
+    if (i+txtLength < strLength)
+        splits(string.substring(i+txtLength,strLength),text);
+
     return;
+}
+
+function split(string,text) {
+    splitIndex = 0;
+    splits(string,text);
 }
 
 function join(arrayName) {
     var temp = '';
-    for (var i=0; i<splitIndex; i++) temp += arrayName[i] + '\n';
-    if (escape(temp.substring(0,1)) == '%0A') return temp.substring(1,temp.length);
-    else return temp;
+    for (var i=0; i<splitIndex; i++)
+        temp += arrayName[i] + '\n';
+    if (escape(temp.substring(0,1)) == '%0A')
+        return temp.substring(1,temp.length);
+    else
+        return temp;
 }
 
 function sort(arrayName) {
@@ -195,202 +219,148 @@ function sorttext() {
     sort(splitArray);
     document.myForm.myTextarea.value = join(splitArray);
 }
+</script>
 
+<script language="JavaScript1.1"><!--
 function split(string,text) {
     splitArray = string.split(text);
     splitIndex = splitArray.length;
 }
 
-var AC, soundOn = true;
-
-function beep(f, d){
-  if(!soundOn) return;
-  try{
-    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
-    var o=AC.createOscillator(), g=AC.createGain();
-    o.type='triangle';
-    o.frequency.value=f||440;
-    g.gain.value=.05;
-    o.connect(g);
-    g.connect(AC.destination);
-    o.start();
-    g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+(d||.15));
-    o.stop(AC.currentTime+(d||.15));
-  }catch(e){}
+function runTypedObject(){
+ var typed = document.myForm.myText1.value.trim();
+ if (!typed) {
+   document.myForm.myTextarea.value = 'Type an object name in the text box first, like navigator or screen.';
+   return;
+ }
+ try {
+   var parts = typed.split('.');
+   var obj = window;
+   for (var i = 0; i < parts.length; i++) {
+     if (parts[i] === 'window' && i === 0) continue;
+     obj = obj[parts[i]];
+   }
+   if (!obj) {
+     document.myForm.myTextarea.value = typed + ' is undefined or null.';
+     return;
+   }
+   if (!obj.name) obj.name = typed;
+   myObjectData(obj);
+   document.myForm.myText1.value = typed;
+ } catch (e) {
+   document.myForm.myTextarea.value = 'Error reading ' + typed + ': ' + e.message;
+ }
 }
 
 function myObjectData(myObject){
+ if (!myObject) {
+   document.myForm.myTextarea.value = 'Object is undefined or not supported in this browser.';
+   return;
+ }
+ if (!myObject.name) myObject.name = 'object';
  window.status = 'Please Wait'
  document.myForm.myText1.value = ''
  document.myForm.myTextarea.value = ''
- beep(300+Math.random()*400);
-
- if(myObject===undefined||myObject===null){
-   document.myForm.myText1.value='(not available in this browser)';
-   document.myForm.myTextarea.value='This object does not exist here. Try another button. Note: Objects will not work until a real instance is on the page!';
-   document.getElementById('count').textContent='0 members';
-   return;
- }
-
- var nm = myObject.name || (myObject.constructor && myObject.constructor.name) || myObject.id || 'object';
- var out = [], myLoop = 0;
-
+ myLoop = 0
  for (var prop in myObject){
-    myLoop+=1;
-    var v;
-    try{
-      v = String(myObject[prop]).replace(/\s+/g,' ').slice(0,160);
-    }catch(e){
-      v='[Not accessible]';
+    myLoop+=1
+    try {
+      document.myForm.myTextarea.value+=myObject.name+'.'+prop+'='+myObject[prop]+ '\n'
+    } catch (err) {
+      document.myForm.myTextarea.value+=myObject.name+'.'+prop+'=[protected]\n'
     }
-    out.push(nm+'.'+prop+'='+v);
-    if (myLoop % 3 == 1){ window.status += '.'}
+    if (myLoop % 3 == 1){
+ window.status += '.'}   
  }
-
- document.myForm.myText1.value = window.name + '.' + nm;
- document.myForm.myTextarea.value = out.join('\n');
- window.status += 'Loaded ';
- sorttext();
- window.status += 'Sorted.';
- document.getElementById('count').textContent = myLoop+' members';
+ document.myForm.myText1.value =this.parent.name + '.'+myObject.name
+ window.status += 'Loaded '  
+  sorttext() 
+ window.status += 'Sorted.'  
 }
 
-function toggleSound(b){
-soundOn=!soundOn;
-b.value=soundOn?'Sound: ON':'Sound: OFF';
-beep(600);
-}
+document.counter=0   
+function moreAnimations(){
+  document.counter+=1
+  document.all.myPic1.style.pixelLeft+=2
+  document.all.myPic1.style.pixelTop+=1
+  if ((document.counter>10) && (document.counter<20)){
+      document.all.myPic1.style.height=parseInt(document.all.myPic1.style.height)+10
+  }
 
-function resetCar(){
-document.myForm.myTextarea.value='';
-document.myForm.myText1.value='';
-document.getElementById('count').textContent='0 members';
-}
-
-function copyOut(){
-var t=document.myForm.myTextarea;
-t.select();
-try{document.execCommand('copy')}catch(e){}
-beep(900);
-}
-
-function filterOut(q){
-var all=(window._full||(window._full=document.myForm.myTextarea.value)).split('\n');
-document.myForm.myTextarea.value=q?all.filter(function(l){
-return l.toLowerCase().indexOf(q.toLowerCase())>-1
-}).join('\n'):all.join('\n');
-}
-
-function chromeObj(){
-return window.chrome;
 }
 </script>
 </head>
 
-<body bgcolor="#81F7F3">
+<body>
 
-<div class="container">
-
-<h1><b>Browser Hack by Sara</b></h1>
-
+<div class="led-bar">
+  <span><span class="led green"></span>ACTIVE</span>
+  <span><span class="led amber"></span>SCAN</span>
+  <span><span class="led red"></span>MAFIA-RED</span>
+</div>
 <br>
-
-<div class="neon">Object Sort base</div>
+<b>Browser Hack by Sara Nouira</b>
+<br>
+Object Sort base
 
 <h3>Instructions t2a17-Hackbrowser</h3>
-
-<div class="note">
-
-</div>
+Use the first 15 buttons to decide on what words to enter for the last 5 buttons to gain
+  interesting information from your present web browser. Note: The results may be different on
+  Chrome, Safari, IE or phonegap. Those differences may be useful when programming. Also note: 
+  Objects will not work until a real instance of the object is on the web page!
 
 <br><br>
 
-<div class="stage" id="stage">
-
-<img id="myPic1"
-src="https://i.pinimg.com/originals/b0/e3/f5/b0e3f5543ae4e3d48630bdcb2707c6f4.jpg"
-alt="Red sports car"
-onerror="this.onerror=null;this.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 200%22><rect width=%22400%22 height=%22200%22 fill=%22%23120000%22/><path d=%22M30 130 Q40 90 110 80 L170 55 Q230 45 270 80 L350 95 Q380 105 375 135 Z%22 fill=%22%23c8102e%22 stroke=%22%23dfc184%22 stroke-width=%223%22/><path d=%22M135 82 L175 62 Q215 56 245 82 Z%22 fill=%22%23222%22/><circle cx=%2294%22 cy=%22138%22 r=%2230%22 fill=%22%23111%22 stroke=%22%23dfc184%22 stroke-width=%224%22/><circle cx=%22305%22 cy=%22138%22 r=%2230%22 fill=%22%23111%22 stroke=%22%23dfc184%22 stroke-width=%224%22/><text x=%22200%22 y=%22185%22 fill=%22%23dfc184%22 text-anchor=%22middle%22 font-family=%22serif%22 font-size=%2218%22>PORSCHE</text></svg>')">
-
-</div>
-
-<div class="bar">
-<input type="button" value="Sound: ON" onclick="toggleSound(this)">
-<input type="button" value="Reset" onclick="resetCar()">
+<div class="image-container">
+    <img id="move1"
+         src="https://cdn.motor1.com/images/mgl/AkNjW9/s1/2025-porsche-taycan-gts.jpg"
+         alt="Ferrari"
+         width="400"
+         height="200">
 </div>
 
 <form name="myForm2">
-<textarea name="myTextarea" rows="2">wow</textarea>
-<input type=text name="myText1" id="myText2" size=50 value=""><br>
+  <textarea name="myTextarea">wow</textarea>
+
+  <input type=text name="myText1" id="myText2" size=50 value=""><br>
+
 </form>
 
 <h3>Click the buttons to see all useable properties and methods of the object. Click refresh to reset Browser</h3>
-
 <form name="myForm">
 
-<audio id="myFred3" src=""></audio>
-
-<input type=text name="myText1" size=50 value="">
-
-<div class="grid">
+<bgsound id="myFred3" src="">
+<input type=text name="myText1" size=50 value=""><br>
 
 <input type=button value="1 window" onclick="{myObjectData(window)}">
 <input type=button value="2 document" onclick="{myObjectData(document)}">
 <input type=button value="3 document.myForm2" onclick="{myObjectData(document.myForm2)}">
 <input type=button value="4 document.myForm2.myTextarea" onclick="{myObjectData(document.myForm2.myTextarea)}">
+
 <input type=button value="5 window.location" onclick="{myObjectData(window.location)}">
 <input type=button value="6 window.parent" onclick="{myObjectData(window.parent)}">
-<input type=button value="7 window.chrome" onclick="{myObjectData(chromeObj())}">
-<input type=button value="8 document.all.move1.style" onclick="{myObjectData(document.getElementById('myPic1').style)}">
-<input type=button value="9 style" onclick="{myObjectData(document.body.style)}">
-<input type=button value="10 document.all.move1" onclick="{myObjectData(document.getElementById('myPic1'))}">
+<input type=button value="7 window.chrome" onclick="{myObjectData(window.chrome)}">
+<input type=button value="8 document.all.move1.style" onclick="{myObjectData(document.getElementById('move1').style)}">
+<input type=button value="9 style" onclick="{myObjectData(document.getElementById('move1').style)}">
+<input type=button value="10 document.all.move1" onclick="{myObjectData(document.getElementById('move1'))}">
 <input type=button value="11 window.localStorage" onclick="{myObjectData(window.localStorage)}">
-<input type=button value="12 document.getElementById('move1').style" onclick="{myObjectData(document.getElementById('myPic1').style)}">
+<input type=button value="12 document.getElementById('move1').style" onclick="{myObjectData(document.getElementById('move1').style)}">
 <input type=button id="my10" value="13 document.myForm2.myText1" onclick="{myObjectData(document.myForm2.myText1)}">
 <input type=button value="14 document.getElementById('myText2')" onclick="{myObjectData(document.getElementById('myText2'))}">
 <input type=button value="15 navigator" onclick="{myObjectData(navigator)}">
-<input type=button value="16 screen" onclick="{myObjectData(window.screen)}">
-<input type=button value="17 history" onclick="{myObjectData(window.history)}">
-<input type=button value="18 performance" onclick="{myObjectData(window.performance)}">
-<input type=button value="19 document.body" onclick="{myObjectData(document.body)}">
-<input type=button value="20 Image prototype" onclick="{myObjectData(window.Image.prototype)}">
-
-</div>
-
-<div class="bar" style="margin-top:8px">
-
-<input type=button value="Sort A-Z" onclick="sorttext()">
-<input type=button value="Copy" onclick="copyOut()">
-
-<input type=text placeholder="Filter results..." style="width:220px"
-oninput="filterOut(this.value)"
-onfocus="window._full=document.myForm.myTextarea.value">
-
-<span class="stat" id="count">0 members</span>
-
-</div>
+<input type=button value="16 screen" onclick="{myObjectData(screen)}">
+<input type=button value="17 history" onclick="{myObjectData(history)}">
+<input type=button value="18 document.body" onclick="{myObjectData(document.body)}">
+<input type=button value="19 performance" onclick="{myObjectData(performance)}">
+<input type=button value="20 run typed object" onclick="{runTypedObject()}">
+<br>
 
 <textarea name="myTextarea" rows=20 cols=70 wrap></textarea>
-
 </form>
 
-<br>
+<br>At the bottom of every page make sure you include the following button:<br>
 
-At the bottom of every page make sure you include the following button:
-
-<br>
-
-<input class="back" type=button value="Back" onclick="{window.history.back()}">
-
-<br><br>
-
-</div>
-
-<script>
-document.addEventListener('click',function(e){
-if(e.target.type==='button')beep(500+Math.random()*300,.08)
-});
-</script>
+<input type=button value="Back" style="font-size:25px" onclick="{window.history.back()}"><br><br>
 
 </body>
 </html>
