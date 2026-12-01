@@ -1,0 +1,131 @@
+<script>
+
+   // global variables here
+
+   let myGlobalX = 0
+   let myDir = -5
+   let myClock
+   let myScore = 10
+
+
+   // global functions here
+function myHitOther(my1,my2){
+   left1   = parseInt(document.getElementById(my1).style.left)
+   right1  = left1 + parseInt(document.getElementById(my1).style.width)
+   top1    = parseInt(document.getElementById(my1).style.top)   
+   bottom1 = top1   + parseInt(document.getElementById(my1).style.height)
+   left2   = parseInt(document.getElementById(my2).style.left)
+   right2  = left2 + parseInt(document.getElementById(my2).style.width)
+   top2    = parseInt(document.getElementById(my2).style.top)   
+   bottom2 = top2   + parseInt(document.getElementById(my2).style.height)
+   if ((right1  >=  left2  ) &&      	   
+       (bottom1 >=  top2   ) &&
+       (left1   <=  right2 ) &&
+       (top1    <=  bottom2) ){
+       return true
+   }
+}
+
+
+function myCheckHit(){
+   document.all.myText01.value = myScore  // show the present score
+
+   if ( myHitOther('myImg01','myImg02') ){
+      document.getElementById('myImg01').style.left = '20px'
+      document.all.myText01.value = 'You hit myImg02'  
+      myScore -= 1
+   }   
+   
+   if ( myHitOther('myImg01','myImg03') ){
+       //alert('you lose')
+      document.getElementById('myImg01').style.left = '20px'
+      document.all.myText01.value = 'You hit myImg03'  
+      myScore -= 1
+   }   
+   
+  // you LOSE refresh the page
+   if (myScore <= 0){
+    document.all.myText01.value = 'You Lose scrore at zero!'  
+    alert('Sorry you lose')
+    location.reload()
+   }
+
+   // YOU WIN and go to next level!
+
+   if ( myHitOther('myImg01','myImg04') ){
+      document.all.myText01.value = 'You hit myImg04 and you win the game!'  
+       alert('You Win, now go to the next level')
+      document.getElementById('myImg01').style.left = '20px'
+      location = 'https://www.google.ca'
+   }
+
+   // more if statements here
+
+}
+
+
+</script>
+
+
+
+
+<body id="myBody" style="background-image: url('https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/f404dec8-83a7-4c7b-b6a6-365839b803ba/dj9twr0-45428e96-0070-4422-8d75-2448b7d7dc0a.jpg/v1/fill/w_1280,h_598,q_75,strp/map_of_the_shrek_universe_by_truerhodesiii_dj9twr0-fullview.jpg?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9NTk4IiwicGF0aCI6IlwvZlwvZjQwNGRlYzgtODNhNy00YzdiLWI2YTYtMzY1ODM5YjgwM2JhXC9kajl0d3IwLTQ1NDI4ZTk2LTAwNzAtNDQyMi04ZDc1LTI0NDhiN2Q3ZGMwYS5qcGciLCJ3aWR0aCI6Ijw9MTI4MCJ9XV0sImF1ZCI6WyJ1cm46c2VydmljZTppbWFnZS5vcGVyYXRpb25zIl19.moSFb7qungKD4u8MxtRlSiLXWL1IusTSWCBYhK8yD_c'); background-repeat: repeat; background-size: 80%; background-position: 0px 0px;" onkeydown="{
+
+   document.all.myText01.value = event.key
+
+   if (event.key == 'd') {  // d = go right
+     document.getElementById('myImg01').style.left = parseInt(document.getElementById('myImg01').style.left) + 10 + 'px'
+   }   
+
+   if (event.key == 's') {   // s = go down
+      document.getElementById('myImg01').style.top = parseInt(document.getElementById('myImg01').style.top) + 10 + 'px'
+   }  
+
+   // put more here
+
+
+
+  myCheckHit()     // checks for all collisions
+}">
+
+
+
+
+
+<h1 align=center><font color=Black>t2a25-wasd-score-Sara.html</font></h1>
+
+<input id="myText01" type=text value="" size=50 placeholder="Feedback here"><br>
+
+<input type=button value="Auto Background Loop" onclick="{
+  clearInterval(myClock)
+  myClock = setInterval(function(){
+      myGlobalX += myDir
+      if (myGlobalX <= -400 || myGlobalX >= 0) {
+          myDir = -myDir
+      }
+      document.getElementById('myBody').style.backgroundPosition = myGlobalX + 'px 0px'
+  }, 100)
+    
+}">
+
+
+<input type=button value="Right" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
+  document.getElementById('myImg01').style.left = parseInt(document.getElementById('myImg01').style.left) + 10 + 'px'
+  myCheckHit()     // checks for all collisions
+}">
+
+<input type=button value="Down" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
+  document.getElementById('myImg01').style.top = parseInt(document.getElementById('myImg01').style.top) + 10 + 'px'
+  myCheckHit()     // checks for all collisions
+}"><br><br>
+
+
+
+
+<img id="myImg01" src="https://assets.wfcdn.com/im/28300653/compr-r85/3210/321024982/Lord+Farquaad+(Shrek).jpg"  style="position:absolute; width:100px; height:80px; left: 50px; top:190px;">
+<img id="myImg02" src="https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/549af980-f98e-4b3f-9f9f-9f91292f5b5b/djsxnzt-1f056f14-ffcb-481e-ab10-2de750aeab1a.png/v1/fill/w_1600,h_1260/shrek_with_sword__shrek_forever_after__by_smashupmashups_djsxnzt-fullview.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MTI2MCIsInBhdGgiOiIvZi81NDlhZjk4MC1mOThlLTRiM2YtOWY5Zi05ZjkxMjkyZjViNWIvZGpzeG56dC0xZjA1NmYxNC1mZmNiLTQ4MWUtYWIxMC0yZGU3NTBhZWFiMWEucG5nIiwid2lkdGgiOiI8PTE2MDAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ.yh_SiarfnREQ1s79LbIGVKp-3CkWNhHBghEKneXWjoo"  style="position:absolute; width:100px; height:80px; left:350px; top:190px;">
+<img id="myImg03" src="https://tse1.mm.bing.net/th/id/OIP.Kft7jxWLJdOYwnW4T5QXdQHaHa?r=0&rs=1&pid=ImgDetMain&o=7&rm=3"  style="position:absolute; width:100px; height:80px; left:500px; top:190px;">
+<img id="myImg04" src="https://i.pinimg.com/736x/59/7b/48/597b48ce3c9f02be900f88b5a9f076a9.jpg" style="position:absolute; width:130px; height:105px; left:500px; top:400px;">
+<div style="position:absolute; left:500px; top:510px; color:black; font-weight:bold;">
+  welcome to shreks catsle
+</div>
