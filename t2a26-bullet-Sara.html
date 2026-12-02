@@ -8,6 +8,21 @@
    let myGun01
    let myGun02
    let myShooting = 1
+   let myImg02Direction = 1
+   let myImg02Clock = setInterval(function(){
+      let myImg02El = document.getElementById('myImg02')
+      if (myImg02El && myImg02El.style.top) {
+         let nextTop = parseInt(myImg02El.style.top) + (myImg02Direction * 5)
+         if (nextTop <= 190) {
+            nextTop = 190
+            myImg02Direction = 1
+         } else if (nextTop >= 400) {
+            nextTop = 400
+            myImg02Direction = -1
+         }
+         myImg02El.style.top = nextTop + 'px'
+      }
+   }, 50)
 
    // global functions here
 function myHitOther(my1,my2){
@@ -57,6 +72,32 @@ function myCheckHit(){
       document.all.myText01.value = 'You shot myImg03'  
       myScore += 1
    }   
+
+   if ( myHitOther('myBullet01','myImg02') ){
+      clearInterval(myGun01)
+      document.getElementById('myBullet01').style.left = '-200px'
+      document.all.myText01.value = 'Blocked by myImg02!'
+   }
+
+   if ( myHitOther('myBullet02','myImg02') ){
+      clearInterval(myGun02)
+      document.getElementById('myBullet02').style.left = '-200px'
+      document.all.myText01.value = 'Blocked by myImg02!'
+   }
+
+   if ( myHitOther('myBullet01','myImg04') ){
+      clearInterval(myGun01)
+      document.getElementById('myBullet01').style.left = '-200px'
+      document.all.myText01.value = 'You shot myImg04!'
+      myScore += 1
+   }
+
+   if ( myHitOther('myBullet02','myImg04') ){
+      clearInterval(myGun02)
+      document.getElementById('myBullet02').style.left = '-200px'
+      document.all.myText01.value = 'You shot myImg04!'
+      myScore += 1
+   }
    
   // you LOSE refresh the page
    if (myScore <= 0){
