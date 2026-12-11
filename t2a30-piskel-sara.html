@@ -1,0 +1,200 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Game Inspired Art</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        padding: 40px 20px;
+        background:
+            radial-gradient(ellipse at top, #252044 0%, transparent 55%),
+            radial-gradient(ellipse at bottom, #171b35 0%, transparent 60%),
+            #050505;
+        color: white;
+        font-family: Arial, sans-serif;
+        min-height: 100vh;
+        text-align: center;
+    }
+
+    /* Rainbow heading */
+    h1 {
+        font-size: clamp(35px, 6vw, 65px);
+        font-weight: 900;
+        text-transform: uppercase;
+        background: linear-gradient(
+            90deg,
+            red, orange, yellow, lime,
+            cyan, blue, violet, red
+        );
+        background-size: 300%;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: rainbow 6s linear infinite;
+        margin: 40px auto 20px;
+        max-width: 1100px;
+        line-height: 1.2;
+    }
+
+    @keyframes rainbow {
+        from { background-position: 0%; }
+        to { background-position: 300%; }
+    }
+
+    .subtitle {
+        color: #c7c7d8;
+        font-size: 18px;
+        margin-bottom: 45px;
+        letter-spacing: 2px;
+    }
+
+    /* Upload section */
+    .upload-area {
+        margin: 30px auto 50px;
+        padding: 25px;
+        border: 2px dashed #8a5cff;
+        border-radius: 18px;
+        max-width: 600px;
+        background: rgba(255,255,255,0.04);
+    }
+
+    input[type="file"] {
+        color: white;
+        max-width: 100%;
+        margin-top: 15px;
+    }
+
+    /* Artwork gallery */
+    .gallery {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 35px;
+        max-width: 1200px;
+        margin: auto;
+    }
+
+    .artwork {
+        width: 300px;
+        padding: 15px;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 18px;
+        transition: transform 0.3s, box-shadow 0.3s;
+    }
+
+    .artwork:hover {
+        transform: translateY(-12px) scale(1.04);
+        box-shadow: 0 0 25px #8655ff88;
+    }
+
+    .artwork img {
+        width: 100%;
+        height: 250px;
+        object-fit: contain;
+        image-rendering: pixelated;
+    }
+
+    .artwork h2 {
+        font-size: 20px;
+        color: #ffffff;
+        margin-bottom: 5px;
+    }
+
+    footer {
+        margin-top: 80px;
+        color: #888;
+        font-size: 14px;
+    }
+
+</style>
+</head>
+
+<body>
+
+    <h1>Video Game Inspired Art Drawings, Done by Piskel</h1>
+
+    <p class="subtitle">
+        PIXEL ART • CREATIVITY • GAMING
+    </p>
+
+    <div class="upload-area">
+        <h2>Upload Your Three Art Pieces</h2>
+        <p>Select your exported Piskel PNG images below!</p>
+
+        <input
+            type="file"
+            id="imageUpload"
+            accept="image/*"
+            multiple
+        >
+    </div>
+
+    <div class="gallery" id="gallery">
+
+        <div class="artwork">
+            <img src="" alt="Artwork 1" style="display:none">
+            <h2>Artwork 1</h2>
+        </div>
+
+        <div class="artwork">
+            <img src="" alt="Artwork 2" style="display:none">
+            <h2>Artwork 2</h2>
+        </div>
+
+        <div class="artwork">
+            <img src="" alt="Artwork 3" style="display:none">
+            <h2>Artwork 3</h2>
+        </div>
+
+    </div>
+
+    <footer>
+        Made with creativity and Piskel pixel art.
+    </footer>
+
+<script>
+    const upload = document.getElementById("imageUpload");
+    const gallery = document.getElementById("gallery");
+
+    upload.addEventListener("change", function() {
+
+        const files = Array.from(this.files)
+            .filter(file => file.type.startsWith("image/"))
+            .slice(0, 3);
+
+        gallery.innerHTML = "";
+
+        files.forEach((file, index) => {
+
+            const imageURL = URL.createObjectURL(file);
+
+            const card = document.createElement("div");
+            card.className = "artwork";
+
+            const image = document.createElement("img");
+            image.src = imageURL;
+            image.alt = "Piskel artwork " + (index + 1);
+
+            const title = document.createElement("h2");
+            title.textContent = "Artwork " + (index + 1);
+
+            card.appendChild(image);
+            card.appendChild(title);
+
+            gallery.appendChild(card);
+        });
+
+    });
+</script>
+
+</body>
+</html>
