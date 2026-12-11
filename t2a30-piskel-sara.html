@@ -24,7 +24,6 @@
         text-align: center;
     }
 
-    /* Rainbow heading */
     h1 {
         font-size: clamp(35px, 6vw, 65px);
         font-weight: 900;
@@ -51,27 +50,10 @@
     .subtitle {
         color: #c7c7d8;
         font-size: 18px;
-        margin-bottom: 45px;
+        margin-bottom: 55px;
         letter-spacing: 2px;
     }
 
-    /* Upload section */
-    .upload-area {
-        margin: 30px auto 50px;
-        padding: 25px;
-        border: 2px dashed #8a5cff;
-        border-radius: 18px;
-        max-width: 600px;
-        background: rgba(255,255,255,0.04);
-    }
-
-    input[type="file"] {
-        color: white;
-        max-width: 100%;
-        margin-top: 15px;
-    }
-
-    /* Artwork gallery */
     .gallery {
         display: flex;
         flex-wrap: wrap;
@@ -126,32 +108,29 @@
         PIXEL ART • CREATIVITY • GAMING
     </p>
 
-    <div class="upload-area">
-        <h2>Upload Your Three Art Pieces</h2>
-        <p>Select your exported Piskel PNG images below!</p>
+    <div class="gallery">
 
-        <input
-            type="file"
-            id="imageUpload"
-            accept="image/*"
-            multiple
-        >
-    </div>
-
-    <div class="gallery" id="gallery">
-
+        <!-- FIRST PISKEL DRAWING -->
         <div class="artwork">
-            <img src="New Piskel-1.png (1).png" alt="Artwork 1" style="display:none">
+            <img
+                src="./New%20Piskel-1.png%20(1).png"
+                alt="Piskel Artwork 1">
             <h2>Artwork 1</h2>
         </div>
 
+        <!-- SECOND PISKEL DRAWING -->
         <div class="artwork">
-            <img src="New Piskel-1.png (2).png" alt="Artwork 2" style="display:none">
+            <img
+                src="./New%20Piskel-1.png%20(2).png"
+                alt="Piskel Artwork 2">
             <h2>Artwork 2</h2>
         </div>
 
+        <!-- THIRD PISKEL DRAWING -->
         <div class="artwork">
-            <img src="New Piskel-1.png.png" alt="Artwork 3" style="display:none">
+            <img
+                src="./New%20Piskel-1.png.png"
+                alt="Piskel Artwork 3">
             <h2>Artwork 3</h2>
         </div>
 
@@ -160,41 +139,6 @@
     <footer>
         Made with creativity and Piskel pixel art.
     </footer>
-
-<script>
-    const upload = document.getElementById("imageUpload");
-    const gallery = document.getElementById("gallery");
-
-    upload.addEventListener("change", function() {
-
-        const files = Array.from(this.files)
-            .filter(file => file.type.startsWith("image/"))
-            .slice(0, 3);
-
-        gallery.innerHTML = "";
-
-        files.forEach((file, index) => {
-
-            const imageURL = URL.createObjectURL(file);
-
-            const card = document.createElement("div");
-            card.className = "artwork";
-
-            const image = document.createElement("img");
-            image.src = imageURL;
-            image.alt = "Piskel artwork " + (index + 1);
-
-            const title = document.createElement("h2");
-            title.textContent = "Artwork " + (index + 1);
-
-            card.appendChild(image);
-            card.appendChild(title);
-
-            gallery.appendChild(card);
-        });
-
-    });
-</script>
 
 </body>
 </html>
