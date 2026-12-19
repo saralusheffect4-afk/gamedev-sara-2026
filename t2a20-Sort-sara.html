@@ -5,397 +5,323 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>t2a20-sort-Sara.html</title>
 
+
 <style>
-:root {
-  --desk-bg: #101216;
-  --chassis-top: #282d37;
-  --chassis-bot: #16191f;
-  --brass: #d49b4b;
-  --brass-bright: #e9b96e;
-  --copper: #c86d44;
-  --ink: #f0f2f6;
-  --screen-bg: #0b0e11;
-  --phosphor: #e9bc73;
+html {
+  background: #0d241b;
 }
 
-* {
-  box-sizing: border-box;
-}
 
 body {
-  position: relative;
-  min-height: 100vh;
-  max-width: 820px;
-  margin: 0 auto;
-  padding: 44px 20px 64px;
-  color: var(--ink);
-  font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
-  background-color: var(--desk-bg);
-  background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(212, 155, 75, 0.11), transparent 55%),
-    radial-gradient(circle at 12% 85%, rgba(200, 109, 68, 0.06), transparent 40%),
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.014) 0px,
-      rgba(255, 255, 255, 0.014) 1px,
-      transparent 1px,
-      transparent 28px
-    ),
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.008) 0px,
-      rgba(255, 255, 255, 0.008) 1px,
-      transparent 1px,
-      transparent 28px
-    ),
-    linear-gradient(180deg, #15181e 0%, var(--desk-bg) 100%);
-}
-
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.045);
-  border-radius: 26px;
-  pointer-events: none;
-  z-index: 0;
+  max-width: 780px;
+  margin: 40px auto;
+  padding: 28px 28px 40px;
+  box-sizing: border-box;
+  text-align: center;
+  color: #f3ead2;
+  font-family: "Segoe UI", Tahoma, Verdana, sans-serif;
+  background: #173a2c;
+  border: 2px solid #c9a24a;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 }
 
 h1 {
-  position: relative;
-  z-index: 1;
-  margin: 0 auto 30px;
-  padding: 14px 24px 18px;
-  text-align: center;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: var(--ink);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent);
-  border-bottom: 2px solid rgba(212, 155, 75, 0.38);
-}
-
-
-h1::before,
-h1::after {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin: 0 12px 3px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, var(--brass-bright), #8c5d1d);
-  box-shadow: 0 0 0 2px rgba(212, 155, 75, 0.22), 0 0 8px rgba(212, 155, 75, 0.25);
-}
-
-.container {
-  position: relative;
-  z-index: 1;
-  padding: 28px 26px 28px;
-  border-radius: 16px;
-  background:
-
-    radial-gradient(circle at 16px 16px, #3b4250 0 3.5px, #12151a 4px 5.5px, transparent 6px),
-    radial-gradient(circle at calc(100% - 16px) 16px, #3b4250 0 3.5px, #12151a 4px 5.5px, transparent 6px),
-    radial-gradient(circle at 16px calc(100% - 16px), #3b4250 0 3.5px, #12151a 4px 5.5px, transparent 6px),
-    radial-gradient(circle at calc(100% - 16px) calc(100% - 16px), #3b4250 0 3.5px, #12151a 4px 5.5px, transparent 6px),
-    linear-gradient(165deg, rgba(255, 255, 255, 0.06) 0%, transparent 35%),
-    linear-gradient(180deg, var(--chassis-top) 0%, var(--chassis-bot) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow:
-    0 26px 55px rgba(0, 0, 0, 0.7),
-    0 2px 0 rgba(255, 255, 255, 0.08) inset,
-    0 -3px 0 rgba(0, 0, 0, 0.65) inset;
-}
-
-
-.container::before {
-  content: "ARRAY BENCH // 5-SLOT REGISTER";
-  display: block;
-  margin: -8px auto 22px;
-  width: fit-content;
-  padding: 3px 14px;
-  font-family: 'Consolas', 'Courier New', monospace;
-  font-size: 11px;
-  letter-spacing: 1.6px;
-  color: var(--brass-bright);
-  background: linear-gradient(180deg, #171b22, #101318);
-  border: 1px solid rgba(212, 155, 75, 0.32);
-  border-radius: 999px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) inset;
-}
-
-.button-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-  margin-bottom: 24px;
-  padding: 16px;
-  background:
-    linear-gradient(180deg, rgba(8, 10, 13, 0.55) 0%, rgba(12, 15, 19, 0.35) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-top-color: rgba(0, 0, 0, 0.65);
-  border-radius: 12px;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4) inset;
+  margin-top: 0;
+  padding-bottom: 12px;
+  font-size: 30px;
+  color: #e8c46a;
+  border-bottom: 2px solid #c9a24a;
 }
 
 input[type=button] {
-  position: relative;
-  padding: 12px 18px;
+  margin: 6px 4px;
+  padding: 12px 20px;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  color: var(--ink);
+  font-size: 15px;
+  font-weight: bold;
+  color: #f3ead2;
   cursor: pointer;
+  background: #0f2a20;
+  border: 1px solid #c9a24a;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-bottom-width: 3px;
-  border-bottom-color: #101216;
-  background: linear-gradient(180deg, #3e4654 0%, #2a2f39 100%);
-  box-shadow:
-    0 5px 10px rgba(0, 0, 0, 0.42),
-    0 1px 0 rgba(255, 255, 255, 0.14) inset;
-  transition: transform 0.1s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
-
 input[type=button]:hover {
-  border-color: rgba(212, 155, 75, 0.72);
-  border-bottom-color: #916322;
-  background: linear-gradient(180deg, #495263 0%, #313744 100%);
-  transform: translateY(-2px);
-  box-shadow:
-    0 8px 15px rgba(0, 0, 0, 0.5),
-    0 0 12px rgba(212, 155, 75, 0.12),
-    0 1px 0 rgba(255, 255, 255, 0.18) inset;
+  background: #235a43;
+  color: #ffffff;
 }
-
-input[type=button]:active {
-  transform: translateY(1px);
-  border-bottom-width: 1px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55) inset;
-}
-
 input[type=button]:focus-visible {
-  outline: 2px solid var(--brass-bright);
+  outline: 3px solid #e8c46a;
   outline-offset: 2px;
 }
-
-
-input[type=button].upgraded {
-  background: linear-gradient(180deg, #40363a 0%, #272226 100%);
-  border-color: rgba(200, 109, 68, 0.48);
-  border-bottom-color: #6b341d;
-  color: #f8ebe4;
+input[type=button].extra {
+  background: #3a2a0e;
+}
+input[type=button].extra:hover {
+  background: #5c4416;
 }
 
-input[type=button].upgraded:hover {
-  border-color: var(--copper);
-  border-bottom-color: #9b4b28;
-  background: linear-gradient(180deg, #4f4147 0%, #322a2f 100%);
-  box-shadow:
-    0 8px 15px rgba(0, 0, 0, 0.52),
-    0 0 12px rgba(200, 109, 68, 0.16),
-    0 1px 0 rgba(255, 255, 255, 0.15) inset;
-}
 
 #myDiv01 {
+  display: block;
+  box-sizing: border-box;
+  min-height: 100px;
+  margin: 18px 0;
+  padding: 16px 20px;
+  text-align: left;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 17px;
+  line-height: 1.7;
+  color: #f2d891;
+  background: #08150f;
+  border: 1px solid #c9a24a;
+  border-radius: 8px;
+}
+#myDiv01:empty::before {
+  content: "Output appears here. Press Show.";
+  color: #8f8a73;
+}
+
+.sub-title {
+  margin: 28px 0 6px;
+  padding-top: 14px;
+  font-size: 20px;
+  color: #e8c46a;
+  border-top: 1px solid rgba(201, 162, 74, 0.5);
+}
+
+#cardRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  padding: 14px;
+  background: #0f2a20;
+  border: 1px solid rgba(201, 162, 74, 0.5);
+  border-radius: 8px;
+}
+
+.card {
   position: relative;
-  min-height: 136px;
-  padding: 24px 22px 20px;
-  border-radius: 10px;
-  background:
- 
-    repeating-linear-gradient(
-      90deg,
-      rgba(212, 155, 75, 0.22) 0px,
-      rgba(212, 155, 75, 0.22) 1px,
-      transparent 1px,
-      transparent 16px
-    ) top 6px left 22px / calc(100% - 44px) 5px no-repeat,
-  
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.018) 0px,
-      rgba(255, 255, 255, 0.018) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    radial-gradient(circle at top left, rgba(233, 188, 115, 0.07), transparent 60%),
-    var(--screen-bg);
-  border: 2px solid #2b313c;
-  border-top-color: #16191f;
-  box-shadow:
-    0 12px 26px rgba(0, 0, 0, 0.65) inset,
-    0 1px 0 rgba(255, 255, 255, 0.06);
-  font-family: 'Consolas', 'Courier New', monospace;
-  font-size: 14px;
-  line-height: 1.88;
-  color: var(--phosphor);
-  text-shadow: 0 0 7px rgba(233, 188, 115, 0.16);
-  letter-spacing: 0.3px;
+  width: 70px;
+  height: 100px;
+  background: #fffdf6;
+  color: #1d1d1d;
+  border-radius: 8px;
 }
-
-#myDiv01::before,
-#myDiv01::after {
-  content: "";
+.card.red { color: #c4202f; }
+.card .corner {
   position: absolute;
-  width: 12px;
-  height: 12px;
-  pointer-events: none;
-  border-color: rgba(212, 155, 75, 0.42);
-}
-
-#myDiv01::before {
-  top: 8px;
+  top: 6px;
   left: 8px;
-  border-top: 2px solid;
-  border-left: 2px solid;
+  font-size: 17px;
+  font-weight: bold;
+  line-height: 1.1;
+}
+.card .big {
+  position: absolute;
+  top: 40px;
+  width: 100%;
+  font-size: 36px;
 }
 
-#myDiv01::after {
-  bottom: 8px;
-  right: 8px;
-  border-bottom: 2px solid;
-  border-right: 2px solid;
+#stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.plaque {
+  min-width: 90px;
+  padding: 8px 12px;
+  font-weight: bold;
+  color: #e8c46a;
+  background: #0f2a20;
+  border: 1px solid #c9a24a;
+  border-radius: 8px;
+}
+.plaque span {
+  display: block;
+  font-size: 12px;
+  font-weight: normal;
+  color: #cfc7ab;
 }
 
-#myDiv01 b {
-  display: inline-block;
-  margin-bottom: 5px;
-  padding: 1px 8px;
-  font-size: 11.5px;
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
-  color: #12151a;
-  background: linear-gradient(180deg, var(--brass-bright), var(--brass));
-  border-radius: 4px;
-  text-shadow: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-}
-
-@media (max-width: 540px) {
-  body {
-    padding: 24px 12px 40px;
-  }
-  h1 {
-    font-size: 20px;
-    letter-spacing: 1px;
-  }
-  h1::before,
-  h1::after {
-    margin: 0 7px 2px;
-  }
-  .container {
-    padding: 20px 14px;
-  }
-  .button-group {
-    padding: 12px;
-    gap: 9px;
-  }
-  input[type=button] {
-    padding: 10px 14px;
-    font-size: 13px;
-  }
-  #myDiv01 {
-    padding: 20px 16px 16px;
-    font-size: 13px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    transition-duration: 0.01ms !important;
-  }
+@media (max-width: 560px) {
+  body { margin: 10px; padding: 18px 14px 30px; }
+  h1 { font-size: 22px; }
 }
 </style>
+
 </head>
 
 <body>
 
-<h1>t2a20-sort-Sara.html</h1>
+<!-- ================= ORIGINAL CODE STARTS HERE, sara ================= -->
+<h1 align=center>t2a20-sort-fred.html</h1>
 
-<div class="container">
-  <script>
-     let myMax = 5;
-     let myCards = new Array(myMax); 
-  </script>
+<script>
+   let myMax = 3     
+   let myCards = new Array(myMax)  
+</script>
 
-  <div class="button-group">
- 
-    <input type=button value="Set Random" onclick="{
-      for (let myLoop = 0; myLoop < myMax; myLoop++){
-         myCards[myLoop] = Math.floor(Math.random()*10);
-      }
-      document.getElementById('myDiv01').innerHTML = 'Random numbers generated successfully. Ready to show or sort.';
-    }">
+<input type=button value="Set Random" onclick="{
+  for ( let myLoop = 0;   myLoop < myMax;  myLoop++){
+     myCards[myLoop] = Math.floor(Math.random()*10)
+  }
+}">
 
-    <input type=button value="Show" onclick="{
-      let myTemp = '';
-      for (let myLoop = 0; myLoop < myMax; myLoop++){
-         myTemp += myLoop + ' = ' + myCards[myLoop] + '<br>';
-      }
-      document.getElementById('myDiv01').innerHTML = myTemp;
-    }">
+<input type=button value="Show" onclick="{
+  let myTemp = ''
+  for ( let myLoop = 0;   myLoop < myMax;  myLoop++){
+     myTemp += myLoop + ' = '+ myCards[myLoop] + '<br>'
+  }
+   document.getElementById('myDiv01').innerHTML = myTemp
+}">
 
-    <input type=button value="Sort" onclick="{
-      let myTemp = 0;
-      for (let i = 0; i < myMax; i++){
-        for (let j = 0; j < myMax - 1; j++){
-          if (myCards[j] > myCards[j + 1]){
-            myTemp = myCards[j];
-            myCards[j] = myCards[j + 1];
-            myCards[j + 1] = myTemp;
-          }
-        }
+<input type=button value="Sort" onclick="{
+  let myTemp = 0
+  for ( let myLoop = 0;   myLoop < myMax;  myLoop++){
+
+  }
+
+  for ( let i = 0;   i < myMax;  i++){
+    for ( let j = 0;   j < myMax - 1;  j++){
+      if (myCards[j] > myCards[j + 1]){
+        myTemp = myCards[j]
+        myCards[j] = myCards[j + 1]
+        myCards[j + 1] = myTemp
       }
-      let mySorted = '';
-      for (let myLoop = 0; myLoop < myMax; myLoop++){
-         mySorted += myLoop + ' = ' + myCards[myLoop] + '<br>';
-      }
-      document.getElementById('myDiv01').innerHTML = '<b>Sorted Order:</b><br>' + mySorted;
-    }">
+    }
+  }
+
+  let mySorted = ''
+  for ( let myLoop = 0;   myLoop < myMax;  myLoop++){
+     mySorted += myLoop + ' = '+ myCards[myLoop] + '<br>'
+  }
+  document.getElementById('myDiv01').innerHTML = mySorted
+}">
+
+<dir id="myDiv01"></div>
+<!-- ================= ORIGINAL CODE ENDS HERE ================= -->
 
 
-    <input type=button class="upgraded" value="Reverse Sort" onclick="{
-      let myTemp = 0;
-      for (let i = 0; i < myMax; i++){
-        for (let j = 0; j < myMax - 1; j++){
-          if (myCards[j] < myCards[j + 1]){
-            myTemp = myCards[j];
-            myCards[j] = myCards[j + 1];
-            myCards[j + 1] = myTemp;
-          }
-        }
-      }
-      let myReversed = '';
-      for (let myLoop = 0; myLoop < myMax; myLoop++){
-         myReversed += myLoop + ' = ' + myCards[myLoop] + '<br>';
-      }
-      document.getElementById('myDiv01').innerHTML = '<b>Descending Order:</b><br>' + myReversed;
-    }">
 
-    <input type=button class="upgraded" value="Double Values" onclick="{
-      for (let myLoop = 0; myLoop < myMax; myLoop++){
-         if(myCards[myLoop] !== undefined) {
-           myCards[myLoop] *= 2;
-         } else {
-           myCards[myLoop] = 0;
-         }
-      }
-      let myDoubled = '';
-      for (let myLoop = 0; myLoop < myMax; myLoop++){
-         myDoubled += myLoop + ' = ' + myCards[myLoop] + '<br>';
-      }
-      document.getElementById('myDiv01').innerHTML = '<b>Doubled Values:</b><br>' + myDoubled;
-    }">
-  </div>
+<div class="sub-title">Extra moves</div>
 
-  <div id="myDiv01">System initialized. Click any button to begin...</div>
-</div>
+<!-- ADDED 1 -->
+<input type=button class="extra" value="Reverse Sort" onclick="reverseSort()">
+<!-- ADDED 2 -->
+<input type=button class="extra" value="Shuffle" onclick="shuffleCards()">
+<!-- ADDED 3 -->
+<input type=button class="extra" value="Double" onclick="doubleCards()">
+<!-- ADDED 4 -->
+<input type=button class="extra" value="Clear" onclick="clearCards()">
+
+<!-- ADDED 5 -->
+<div class="sub-title">The Table</div>
+<div id="cardRow"></div>
+<div id="stats"></div>
+
+<script>
+
+function showSlip(){
+  let myTemp = ''
+  for ( let myLoop = 0;   myLoop < myMax;  myLoop++){
+     myTemp += myLoop + ' = '+ myCards[myLoop] + '<br>'
+  }
+  document.getElementById('myDiv01').innerHTML = myTemp
+}
+
+
+function reverseSort(){
+  let myTemp = 0
+  for ( let i = 0;   i < myMax;  i++){
+    for ( let j = 0;   j < myMax - 1;  j++){
+      if (myCards[j] < myCards[j + 1]){
+        myTemp = myCards[j]
+        myCards[j] = myCards[j + 1]
+        myCards[j + 1] = myTemp
+      }
+    }
+  }
+  showSlip()
+}
+
+
+function shuffleCards(){
+  let myTemp = 0
+  for ( let i = myMax - 1;   i > 0;  i--){
+    let j = Math.floor(Math.random() * (i + 1))
+    myTemp = myCards[i]
+    myCards[i] = myCards[j]
+    myCards[j] = myTemp
+  }
+  showSlip()
+}
+
+function doubleCards(){
+  for ( let myLoop = 0;   myLoop < myMax;  myLoop++){
+    if (typeof myCards[myLoop] == 'number'){
+      myCards[myLoop] = myCards[myLoop] * 2
+    }
+  }
+  showSlip()
+}
+
+
+function clearCards(){
+  myCards = new Array(myMax)
+  document.getElementById('myDiv01').innerHTML = ''
+}
+
+
+let suits = ['\u2660', '\u2665', '\u2666', '\u2663']  
+
+function drawTable(){
+  let myHtml = ''
+  let sum = 0
+  let low = 999999
+  let high = -1
+  let dealt = 0
+  for ( let myLoop = 0;   myLoop < myMax;  myLoop++){
+    if (typeof myCards[myLoop] == 'number'){
+      let suit = suits[myLoop % 4]
+      let color = ''
+      if (myLoop % 4 == 1 || myLoop % 4 == 2){ color = ' red' }
+      myHtml += '<div class="card' + color + '">' +
+                '<div class="corner tl">' + myCards[myLoop] + '<br>' + suit + '</div>' +
+                '<div class="big">' + suit + '</div>' + '</div>'
+      sum += myCards[myLoop]
+      dealt += 1
+      if (myCards[myLoop] < low){ low = myCards[myLoop] }
+      if (myCards[myLoop] > high){ high = myCards[myLoop] }
+    }
+  }
+  let row = document.getElementById('cardRow')
+  let stats = document.getElementById('stats')
+  if (row == null || stats == null){ return }
+  if (dealt == 0){
+    row.innerHTML = '<p>Press Set Random to deal your cards.</p>'
+    stats.innerHTML = ''
+    return
+  }
+  row.innerHTML = myHtml
+  stats.innerHTML =
+    '<div class="plaque"><span>Sum</span>' + sum + '</div>' +
+    '<div class="plaque"><span>Lowest</span>' + low + '</div>' +
+    '<div class="plaque"><span>Highest</span>' + high + '</div>' +
+    '<div class="plaque"><span>Average</span>' + (sum / dealt).toFixed(1) + '</div>'
+}
+
+
+document.addEventListener('click', function(){
+  setTimeout(drawTable, 0)
+})
+drawTable()
+</script>
 
 </body>
 </html>
