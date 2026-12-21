@@ -69,6 +69,16 @@ function myCheckHit(){
   }, 100)
 }">
 
+<input type=button value="Move Goal" onclick="{
+  setInterval(function(){
+      let y = parseInt(document.getElementById('myImg04').style.top) + 5
+      if (y >= 500) {
+          y = 100
+      }
+      document.getElementById('myImg04').style.top = y + 'px'
+  }, 100)
+}">
+
 
 <input type=button value="Right" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
   document.getElementById('myImg01').style.left = parseInt(document.getElementById('myImg01').style.left) + 10 + 'px'
