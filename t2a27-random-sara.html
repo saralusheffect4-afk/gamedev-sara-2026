@@ -12,7 +12,19 @@
 
 }" style="background-repeat:repeat; background-size: 80%" background="https://th.bing.com/th/id/R.0e473b7695cb51401a92ac70d9be6999?rik=UmlPeRNSHG4XVw&pid=ImgRaw&r=0">
 
-<h1 align=center><font color=red>t2a27-random-sara.html</font></h1>
+<h1 align=center><font color=red>t2a27-random-sara.html</font></h1> 
+  <div align=center style="font-size: 60px; font-weight: bold; color: #FF6600;">Time left: <span id="myTimerText">30</span></div>
+  <script>
+   let myTimeLeft = 30
+   let myTimerClock = setInterval(function(){
+      myTimeLeft = myTimeLeft - 1
+      document.getElementById('myTimerText').innerHTML = myTimeLeft
+      if (myTimeLeft <= 0) {
+         clearInterval(myTimerClock)
+         alert('Time is up!')
+      }
+   }, 1000)
+</script>
 
 
 <script>
