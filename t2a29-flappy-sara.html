@@ -82,12 +82,23 @@ function myCheckHit(){
 
 <input type=button value="Right" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
   document.getElementById('myImg01').style.left = parseInt(document.getElementById('myImg01').style.left) + 10 + 'px'
-  myCheckHit()     // checks for all collisions
+  myCheckHit()     
 }">
 
 <input type=button value="Down" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
   document.getElementById('myImg01').style.top = parseInt(document.getElementById('myImg01').style.top) + 10 + 'px'
-  myCheckHit()     // checks for all collisions
+  myCheckHit()     
+}"><br><br>
+
+<input type=button value="Auto Wave" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
+  clearInterval(myTimer02)
+  let myWaveStep = 0
+  myTimer02 = setInterval(function(){
+     myWaveStep += 0.2
+     document.getElementById('myImg01').style.left = parseInt(document.getElementById('myImg01').style.left) + 5 + 'px'
+     document.getElementById('myImg01').style.top = 190 + Math.sin(myWaveStep) * 60 + 'px'
+     myCheckHit()     
+  }, 50)
 }"><br><br>
 
 <img id="myImg01" src="https://static.vecteezy.com/system/resources/previews/022/024/540/original/tom-and-jerry-cartoon-free-vector.jpg" style="position:absolute; width:100px; height:80px; left: 50px; top:190px; background: #fff; border: 2px solid black;">
