@@ -109,5 +109,32 @@ function myCheckHit(){
 }"><br><br>
 
 
+<input type=button value="Auto Up" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
+
+  clearInterval(myTimer01)
+  clearInterval(myTimer02)
+  myTimer02 = setInterval(function(){
+     document.getElementById('myImg01').style.top = parseInt(document.getElementById('myImg01').style.top) - myVeritcalSpeed + 'px'
+     myCheckHit()     // checks for all collisions
+  }, 50)
+
+
+}"><br><br>
+
+
+<input type=button value="Auto Diagonal" onTouchStart="{this.click(); event.preventDefault();}" onclick="{
+
+  clearInterval(myTimer01)
+  clearInterval(myTimer02)
+  myTimer02 = setInterval(function(){
+     document.getElementById('myImg01').style.left = parseInt(document.getElementById('myImg01').style.left) + myHorizontalSpeed + 'px'
+     document.getElementById('myImg01').style.top = parseInt(document.getElementById('myImg01').style.top) + myVeritcalSpeed + 'px'
+     myCheckHit()     // checks for all collisions
+  }, 50)
+
+
+}"><br><br>
+
+
 <img id="myImg01" src="https://kirby.nintendo.com/assets/img/home/kirby-pink.png" title="myImg01" style="position:absolute; width:100px; height:80px; left: 50px; top:190px;">
 <img id="myImg02" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS9Nt20aNhPl0TRna8zA3UpKsCAzpe2en-NxMW3jzNGHXKfi8-rUYhRYos&s=10" title="myImg02" style="position:absolute; width:100px;  height:80px; left:350px; top:390px;">
