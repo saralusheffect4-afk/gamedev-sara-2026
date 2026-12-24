@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arrakis: Where the Sand Remembers</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1d0f1c;color-scheme:dark}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:manipulation}
+#title{position:fixed;top:max(9vh,24px);left:0;right:0;text-align:center;pointer-events:none;color:#f3d3a0;font-family:Georgia,"Times New Roman",serif}
+h1{margin:0;font-weight:400;font-size:clamp(34px,8vw,88px);letter-spacing:.42em;text-indent:.42em;text-shadow:0 0 30px rgba(255,160,80,.45)}
+#title p{margin:14px 0 0;font-style:italic;font-size:clamp(14px,2vw,18px);color:#e0b07a;opacity:.85;letter-spacing:.05em}
+#hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-family:Georgia,serif;font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:#f0c08a;opacity:.6;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animated desert dunes with a sandworm"></canvas>
+<div id="title"><h1>ARRAKIS</h1><p>Where the sand remembers.</p></div>
+<div id="hint">Tap the dunes to call a worm</div>
+
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,DPR,time=0,nextWorm=3,last=performance.now();
+let P=[],PUFF=[],worms=[];
+
+/* Dune layers, far to near. base = height of the ridge (fraction of screen), amp = wave heights,
+   f = wave frequency, sp = drift speed. */
+const LAYERS=[
+  {base:.58,amp:[.035,.018],f:[.0045,.011],sp:[.05,.09],top:'#d99a66',bot:'#b06a36'},
+  {base:.68,amp:[.04,.02],f:[.0038,.009],sp:[.07,.12],top:'#b06a36',bot:'#8a4a20'},
+  {base:.80,amp:[.045,.022],f:[.0030,.0075],sp:[.1,.16],top:'#7a3c18',bot:'#5a2a10'},
+  {base:.92,amp:[.05,.024],f:[.0024,.0062],sp:[.14,.2],top:'#4a200c',bot:'#24100a'}
+];
+
+function resize(){
+  DPR=Math.min(devicePixelRatio||1,2);
+  W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  P=[];
+  for(let i=0;i<240;i++)P.push(newSand(Math.random()*W));
+}
+
+function newSand(x){
+  return{x,y:H*(.5+Math.random()*.5),vx:30+Math.random()*70,vy:(Math.random()-.5)*8,s:.6+Math.random()*1.6,a:.2+Math.random()*.5};
+}
+
+function ridge(L,x,t){
+  return H*(L.base+L.amp[0]*Math.sin(x*L.f[0]+t*L.sp[0])+L.amp[1]*Math.sin(x*L.f[1]-t*L.sp[1]+1.3));
+}
+
+function drawSky(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#1d0f1c');g.addColorStop(.45,'#7a2e22');g.addColorStop(.7,'#e07a3a');g.addColorStop(1,'#f2b56a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+  const sx=W*.5,sy=H*.56,sr=Math.min(W,H)*.09;
+  const glow=ctx.createRadialGradient(sx,sy,sr*.6,sx,sy,sr*4.5);
+  glow.addColorStop(0,'rgba(255,200,120,.55)');glow.addColorStop(1,'rgba(255,160,80,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+
+  ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.fillStyle='#ffe2a8';ctx.fill();
+}
+
+function drawLayer(L){
+  ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W+6;x+=6)ctx.lineTo(x,ridge(L,x,time));
+  ctx.lineTo(W+6,H);ctx.closePath();
+  const g=ctx.createLinearGradient(0,L.base*H-H*.08,0,H);
+  g.addColorStop(0,L.top);g.addColorStop(1,L.bot);
+  ctx.fillStyle=g;ctx.fill();
+}
+
+function spawnWorm(cx){
+  if(worms.length>=3)return;
+  worms.push({cx,dir:Math.random()<.5?1:-1,born:time,dur:9+Math.random()*3});
+}
+
+function puff(x,y){
+  PUFF.push({x,y,vx:(Math.random()-.5)*50,vy:-20-Math.random()*40,r:2+Math.random()*4,life:.9,max:.9});
+}
+
+/* The worm is a chain of segments that rises out of one dune, arcs across, and sinks back. */
+function drawWorm(w){
+  const p=(time-w.born)/w.dur;
+  if(p<0||p>1)return;
+  const xa=w.cx-W*.45*w.dir,xb=w.cx+W*.45*w.dir,N=26,R=Math.min(W,H)*.03;
+  for(let i=N-1;i>=0;i--){
+    const u=p-i*.018;
+    if(u<0||u>1)continue;
+    const x=xa+(xb-xa)*u,
+          y=ridge(LAYERS[1],x,time)-H*.2*Math.sin(Math.PI*u),
+          r=R*(1-.55*i/N);
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=i?'#2a1609':'#120604';ctx.fill();
+    if(i){
+      ctx.beginPath();ctx.arc(x,y-r*.3,r*.85,Math.PI*1.15,Math.PI*1.85);
+      ctx.strokeStyle='rgba(230,160,100,.35)';ctx.lineWidth=1.2;ctx.stroke();
+    }else{
+      ctx.beginPath();ctx.arc(x,y,r*.95,0,Math.PI*2);
+      ctx.strokeStyle='#e8b070';ctx.lineWidth=2;ctx.stroke();
+      if((p<.08||p>.92)&&Math.random()<.4)puff(x,y);
+    }
+  }
+}
+
+function updateSand(dt){
+  for(const s of P){
+    s.x+=s.vx*dt;s.y+=s.vy*dt;
+    if(s.x>W+8){s.x=-8;s.y=H*(.5+Math.random()*.5);}
+  }
+  for(const q of PUFF){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=50*dt;q.life-=dt;}
+  PUFF=PUFF.filter(q=>q.life>0);
+  worms=worms.filter(w=>time-w.born<=w.dur);
+}
+
+function drawSand(){
+  for(const s of P){ctx.fillStyle=`rgba(240,196,140,${s.a})`;ctx.fillRect(s.x,s.y,s.s,s.s);}
+  for(const q of PUFF){
+    ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(230,170,110,${(q.life/q.max)*.4})`;ctx.fill();
+  }
+}
+
+function frame(now){
+  const dt=Math.min((now-last)/1000,.05);
+  last=now;time+=dt;
+
+  drawSky();
+  drawLayer(LAYERS[0]);drawLayer(LAYERS[1]);
+  worms.forEach(w=>drawWorm(w));
+  drawLayer(LAYERS[2]);drawLayer(LAYERS[3]);
+  updateSand(dt);drawSand();
+
+  if(time>nextWorm){spawnWorm(Math.random()*W);nextWorm=time+8+Math.random()*6;}
+  requestAnimationFrame(frame);
+}
+
+cv.addEventListener('pointerdown',e=>spawnWorm(e.clientX));
+addEventListener('resize',resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
