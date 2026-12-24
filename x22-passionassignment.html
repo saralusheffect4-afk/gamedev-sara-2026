@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Five Paintings, One Dark Age</title>
+<meta name="claude:search" content="A dark red, medieval-style art page. Five original painted scenes appear one at a time, then shatter and fit back together like puzzle pieces, ending with a sad jester portrait with a smeared painted grin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Cinzel:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px;
+  background:radial-gradient(ellipse at 50% -10%,#6a0e0e 0%,#2e0606 42%,#0a0202 100%);
+  color:#e9dcc2;font-family:Cinzel,Georgia,"Times New Roman",serif}
+h1{margin:0;font-family:"UnifrakturMaguntia","Old English Text MT",serif;font-weight:400;font-size:clamp(34px,6vw,58px);color:#d9b26a;text-shadow:0 2px 14px #000;text-align:center}
+#caption{margin:10px 0 26px;min-height:2.8em;max-width:560px;text-align:center;font-size:clamp(13px,2.2vw,16px);line-height:1.5;color:#b9a07a}
+main{display:grid;width:100%;max-width:980px}
+.stage{grid-area:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 1.1s ease}
+.stage.on{opacity:1;pointer-events:auto}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:26px 22px;width:100%;justify-items:center}
+.card{margin:0;width:100%;max-width:260px;text-align:center}
+.frame{border:7px solid #3b2310;box-shadow:0 0 0 2px #120303,0 14px 28px #000,inset 0 0 22px #000;background:#000;overflow:hidden;line-height:0}
+.frame svg{display:block;width:100%;height:auto}
+figcaption{margin-top:12px;font-size:14px;letter-spacing:.06em;color:#d9b26a;line-height:1.4}
+.mixframe{width:min(90vw,440px)}
+.piece{transform:translate(var(--dx),var(--dy)) rotate(var(--r));transition:transform 1.8s cubic-bezier(.2,.75,.2,1)}
+.assembled .piece{transform:translate(0,0) rotate(0deg)}
+.jframe{width:min(84vw,360px)}
+.title{margin:14px 0 0;color:#d9b26a;font-size:15px;letter-spacing:.14em;text-transform:uppercase}
+.drip{animation:drip 3.2s ease-in infinite}
+.drip.b{animation-delay:1.6s}
+@keyframes drip{0%{transform:translateY(-4px);opacity:0}15%{opacity:.95}85%{opacity:.85}100%{transform:translateY(30px);opacity:0}}
+nav{margin-top:28px}
+button{font-family:inherit;font-size:15px;letter-spacing:.1em;color:#f0d9a0;background:linear-gradient(#6a1212,#2a0404);border:1px solid #b8913a;padding:12px 24px;cursor:pointer;box-shadow:0 6px 16px #000,inset 0 1px 0 #8a2a2a}
+button:hover{filter:brightness(1.15)}
+button:focus-visible{outline:2px solid #d9b26a;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<h1>Five Paintings, One Dark Age</h1>
+<p id="caption">Five paintings from one dark age, each holding its own sorrow.</p>
+
+<main>
+  <section class="stage on" id="s0">
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section class="stage" id="s1">
+    <div class="frame mixframe"><svg id="mix" viewBox="0 0 300 300" role="img" aria-label="The five paintings broken into puzzle pieces and fitted together"></svg></div>
+  </section>
+
+  <section class="stage" id="s2">
+    <div class="frame jframe">
+      <svg viewBox="0 0 300 300" role="img" aria-label="A sad jester with a painted grin running down his cheeks, tears falling">
+        <defs><radialGradient id="jb" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#4a0808"/><stop offset=".6" stop-color="#14030a"/><stop offset="1" stop-color="#020000"/></radialGradient></defs>
+        <rect width="300" height="300" fill="url(#jb)"/>
+        <path d="M96 100Q74 62 56 34Q92 44 106 78Q116 46 128 20Q146 48 150 86Q156 48 172 20Q184 46 194 78Q208 44 244 34Q226 62 204 100Z" fill="#2a0a14"/>
+        <circle cx="56" cy="34" r="7" fill="#b8913a"/><circle cx="128" cy="20" r="7" fill="#b8913a"/><circle cx="172" cy="20" r="7" fill="#b8913a"/><circle cx="244" cy="34" r="7" fill="#b8913a"/>
+        <path d="M92 118Q66 152 82 196Q96 170 100 146Z" fill="#1d3a2a"/>
+        <path d="M208 118Q234 152 218 196Q204 170 200 146Z" fill="#1d3a2a"/>
+        <path d="M96 224Q150 206 204 224Q196 244 150 248Q104 244 96 224Z" fill="#c9c0ad"/>
+        <ellipse cx="150" cy="152" rx="56" ry="64" fill="#ddd3c0"/>
+        <path d="M120 140L142 126M180 140L158 126" stroke="#2a0a0a" stroke-width="5" stroke-linecap="round"/>
+        <ellipse cx="132" cy="150" rx="7" ry="5" fill="#120000"/><ellipse cx="168" cy="150" rx="7" ry="5" fill="#120000"/>
+        <path d="M122 160Q132 168 142 160M158 160Q168 168 178 160" stroke="#2a0a14" stroke-width="3" fill="none" opacity=".7"/>
+        <circle cx="150" cy="172" r="6" fill="#b3181c"/>
+        <path d="M106 180Q150 196 194 180Q180 230 150 224Q120 230 106 180Z" fill="#8a0c12"/>
+        <path d="M106 180Q96 196 100 214M194 180Q204 196 200 214" stroke="#8a0c12" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path class="drip" d="M130 162Q124 180 130 190Q137 180 130 162Z" fill="#7fa6c9" opacity=".9"/>
+        <path class="drip b" d="M170 162Q164 180 170 190Q177 180 170 162Z" fill="#7fa6c9" opacity=".9"/>
+        <path d="M176 110L170 128L180 140L172 158M92 200L98 214" stroke="#1a0404" stroke-width="1.5" fill="none" opacity=".7"/>
+      </svg>
+    </div>
+    <p class="title">The Last Laugh</p>
+  </section>
+</main>
+
+<nav><button id="next" type="button">Mix them together</button></nav>
+
+<script>
+/* The five paintings. Each is a set of SVG shapes drawn in a 300 x 300 box.
+   Change colors or shapes here to restyle any painting. */
+const P=[
+`<defs><linearGradient id="a0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07030c"/><stop offset=".7" stop-color="#3a0c10"/><stop offset="1" stop-color="#6e1414"/></linearGradient></defs><rect width="300" height="300" fill="url(#a0)"/><circle cx="222" cy="72" r="24" fill="#eadcb8" opacity=".9"/><path d="M0 226H34V140H58V118H70V96H82V118H96V150H126V112H140V92H152V112H166V150H196V126H214V168H244V140H270V176H300V300H0Z" fill="#0a0406"/><rect x="108" y="170" width="6" height="11" fill="#f2b548"/><rect x="176" y="160" width="6" height="11" fill="#f2b548"/><rect x="146" y="124" width="5" height="9" fill="#f2b548"/><rect x="62" y="132" width="5" height="9" fill="#f2b548"/><path d="M0 262H300V300H0Z" fill="#050102"/>`,
+`<defs><radialGradient id="a1" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#4a1212"/><stop offset="1" stop-color="#0c0304"/></radialGradient></defs><rect width="300" height="300" fill="url(#a1)"/><circle cx="150" cy="60" r="18" fill="#c9b48a" opacity=".5"/><rect y="206" width="300" height="94" fill="#1e0708"/><g fill="#050203"><path d="M22 232L36 166L50 232Z"/><path d="M76 234L90 160L104 234Z"/><path d="M130 236L144 154L158 236Z"/><path d="M184 234L198 162L212 234Z"/><path d="M238 232L252 168L266 232Z"/><circle cx="36" cy="158" r="8"/><circle cx="90" cy="152" r="8"/><circle cx="144" cy="146" r="8"/><circle cx="198" cy="154" r="8"/><circle cx="252" cy="160" r="8"/></g><g fill="#ffb347" opacity=".2"><circle cx="50" cy="176" r="14"/><circle cx="104" cy="170" r="14"/><circle cx="158" cy="164" r="14"/><circle cx="212" cy="172" r="14"/><circle cx="266" cy="178" r="14"/></g><g fill="#ffb347"><circle cx="50" cy="176" r="3"/><circle cx="104" cy="170" r="3"/><circle cx="158" cy="164" r="3"/><circle cx="212" cy="172" r="3"/><circle cx="266" cy="178" r="3"/></g>`,
+`<defs><radialGradient id="a2" cx=".5" cy=".9" r=".85"><stop offset="0" stop-color="#ffb000"/><stop offset=".35" stop-color="#d2400c"/><stop offset=".75" stop-color="#4a0606"/><stop offset="1" stop-color="#0c0000"/></radialGradient></defs><rect width="300" height="300" fill="#0b0000"/><ellipse cx="150" cy="240" rx="140" ry="110" fill="url(#a2)" opacity=".8"/><path d="M150 36C118 84 186 108 150 168C204 128 214 202 150 232C86 202 96 128 150 36Z" fill="#ff6a00" opacity=".92"/><path d="M150 96C136 124 166 138 150 176C176 152 180 204 150 218C124 202 130 152 150 96Z" fill="#ffd27a"/><path d="M106 240H194L184 268H116Z" fill="#2b1206"/><path d="M146 236V188M154 236V184" stroke="#1a0a02" stroke-width="5"/><rect y="268" width="300" height="32" fill="#070000"/>`,
+`<defs><radialGradient id="a3" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="#5a4a4a"/><stop offset="1" stop-color="#050000"/></radialGradient></defs><rect width="300" height="300" fill="url(#a3)"/><path d="M70 300Q76 232 150 222Q224 232 230 300Z" fill="#4a0606"/><path d="M96 262H204" stroke="#9a7b2a" stroke-width="4" opacity=".7"/><ellipse cx="150" cy="150" rx="58" ry="66" fill="#d9ccb0"/><ellipse cx="128" cy="150" rx="13" ry="16" fill="#120000"/><ellipse cx="172" cy="150" rx="13" ry="16" fill="#120000"/><path d="M150 168L143 190L157 190Z" fill="#120000"/><path d="M122 208H178" stroke="#120000" stroke-width="3"/><path d="M134 204V214M150 204V214M166 204V214" stroke="#120000" stroke-width="2"/><path d="M94 104L106 62L124 90L150 50L176 90L194 62L206 104Z" fill="#c9a227" stroke="#4a3006" stroke-width="2"/><circle cx="150" cy="80" r="5" fill="#8a0000"/><circle cx="106" cy="62" r="4" fill="#8a0000"/><circle cx="194" cy="62" r="4" fill="#8a0000"/>`,
+`<defs><linearGradient id="a4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c2a33"/><stop offset=".6" stop-color="#140a0e"/><stop offset="1" stop-color="#3a0808"/></linearGradient></defs><rect width="300" height="300" fill="url(#a4)"/><rect y="236" width="300" height="64" fill="#5a0000" opacity=".22"/><path d="M50 300Q62 170 150 158Q238 170 250 300Z" fill="#0b0809"/><ellipse cx="150" cy="142" rx="26" ry="24" fill="#d8c8a0"/><circle cx="139" cy="142" r="3.5" fill="#050000"/><circle cx="161" cy="142" r="3.5" fill="#050000"/><path d="M142 156L150 196L158 156Z" fill="#4a3428"/><path d="M96 128Q150 112 204 128Q150 140 96 128Z" fill="#0b0809"/><path d="M122 126Q122 94 150 92Q178 94 178 126Z" fill="#0b0809"/>`
+];
+const T=['Vigil at the Walls','The Procession of Candles','The Pyre','The Dead King','The Plague Physician'];
+const R=['I','II','III','IV','V'];
+
+/* Gallery: each painting on its own */
+document.getElementById('gallery').innerHTML=P.map((c,i)=>
+  `<figure class="card"><div class="frame"><svg viewBox="0 0 300 300" role="img" aria-label="${T[i]}">${c}</svg></div><figcaption>${R[i]}. ${T[i]}</figcaption></figure>`).join('');
+
+/* Puzzle grid: 5 x 5 pieces with knobs that interlock */
+const N=5,S=60;let seed=11;
+const rs=()=>{seed=(seed*48271)%2147483647;return seed%2?1:-1};
+const H=[...Array(N+1)].map((_,r)=>[...Array(N)].map(()=>r===0||r===N?0:rs()));
+const V=[...Array(N)].map(()=>[...Array(N+1)].map((_,c)=>c===0||c===N?0:rs()));
+const seg=(x1,y1,x2,y2,o)=>{
+  if(!o)return `L${x2} ${y2}`;
+  const ax=x1+(x2-x1)*.35,ay=y1+(y2-y1)*.35,bx=x1+(x2-x1)*.65,by=y1+(y2-y1)*.65,r=S*.15;
+  return `L${ax} ${ay}A${r} ${r} 0 0 ${o>0?1:0} ${bx} ${by}L${x2} ${y2}`;
+};
+let defs='',body='';
+for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+  const x=j*S,y=i*S,id=`pc${i}${j}`,
+  d=`M${x} ${y}`+seg(x,y,x+S,y,-H[i][j])+seg(x+S,y,x+S,y+S,V[i][j+1])+seg(x+S,y+S,x,y+S,H[i+1][j])+seg(x,y+S,x,y,-V[i][j])+'Z',
+  dx=Math.round(Math.sin(i*7.3+j*3.1)*170),dy=Math.round(Math.cos(i*5.9+j*8.7)*170),rot=Math.round(Math.sin(i+j*2.3)*60);
+  defs+=`<clipPath id="${id}"><path d="${d}"/></clipPath>`;
+  body+=`<g class="piece" style="--dx:${dx}px;--dy:${dy}px;--r:${rot}deg;transform-origin:${x+S/2}px ${y+S/2}px"><g clip-path="url(#${id})">${P[(2*i+3*j)%5]}</g><path d="${d}" fill="none" stroke="#0a0202" stroke-width="1.6" stroke-linejoin="round" opacity=".85"/></g>`;
+}
+document.getElementById('mix').innerHTML=`<defs>${defs}</defs>${body}`;
+
+/* Stage control */
+const mix=document.getElementById('mix'),cap=document.getElementById('caption'),btn=document.getElementById('next');
+const stages=[...document.querySelectorAll('.stage')];
+const LBL=['Mix them together','Show the ending','Start over'];
+const CAP=['Five paintings from one dark age, each holding its own sorrow.','Shattered and scattered. Every fragment belongs to one of the five.','The last laugh: a jester, alone, the paint running down his face.'];
+let cur=0,timer;
+function show(n){
+  clearTimeout(timer);
+  cur=n;
+  stages.forEach((s,i)=>s.classList.toggle('on',i===n));
+  mix.classList.remove('assembled');
+  cap.textContent=CAP[n];
+  btn.textContent=LBL[n];
+  if(n===1)timer=setTimeout(()=>{
+    mix.classList.add('assembled');
+    cap.textContent='Fitted back together. This is what they would look like, mixed.';
+  },1600);
+}
+btn.addEventListener('click',()=>show((cur+1)%3));
+</script>
+</body>
+</html>
