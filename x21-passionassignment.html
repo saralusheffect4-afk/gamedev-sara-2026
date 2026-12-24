@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Layered Matter</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #15110f; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+    "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.20.0/dist/lil-gui.esm.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import GUI from 'lil-gui';
+
+// Support me by PayPal: https://paypal.com/paypalme/sabosugi ============================================================
+//  Scene parameters
+// ============================================================
+const PARAMS = {
+  // Shape
+  shape: 'Cube',
+  morphTime: 1.6,
+
+  // Camera
+  camDistance: 7.5,
+  zoomEnabled: true,         // mouse wheel, trackpad and two-finger pinch
+  zoomSpeed: 1.0,
+  camElevation: 24,
+  camRoll: 0,
+  fov: 28,
+
+  // Animation
+  timeScale: 1.0,
+  spinSpeed: 0.22,
+  cutSpeed: 1.0,
+  healTime: 0.9,
+  flowSpeed: 0.5,
+
+  // Mouse rotation
+  dragSensitivity: 1.0,
+  dragInertia: 1.6,
+
+  // Geometry
+  cavitySize: 1.0,
+  rimSoftness: 0.045,
+  edgeRadius: 0.035,
+  abstraction: 1.35,
+  flowScale: 1.12,
+  foldDepth: 1.0,
+  sheetCount: 11,
+
+  // Material
+  clearcoat: 1.0,
+  metalRoughness: 0.2,
+  inlayRelief: 0.5,
+  silkSheen: 0.7,
+  goldAmount: 1.0,
+  innerGlow: 0.8,
+
+  // Colors
+  palette: 'Afterglow',
+  outerColor: '#08070c',
+  stop1Color: '#1a1f8f',
+  stop2Color: '#b0187c',
+  stop3Color: '#ff5a2b',
+  stop4Color: '#ffd9a8',
+  metalColor: '#f2b45f',
+  backdropColor: '#565064',
+
+  // Lighting
+  keyLight: 1.0,
+  rimLight: 1.0,
+  fillLight: 1.0,
+  shadowStrength: 0.75,
+  lightAngle: 0,
+
+  // Post processing
+  exposure: 1.0,
+  bloomStrength: 0.16,
+  bloomRadius: 0.55,
+  bloomThreshold: 1.0,
+
+  // Performance
+  adaptiveQuality: true,     // keeps the GPU load in check by changing the render scale
+  renderScale: 0.75,         // ray-marched resolution relative to the output
+  temporalAA: true,          // rebuilds full detail from the previous frames
+  maxDpr: 1.5,
+  raySteps: 80,
+  reflectionSteps: 28,
+  fpsLimit: '60'
+};
+const DEFAULTS = { ...PARAMS };
+
+// inner = depth of the heart below the skin, bound = half extents, cut = cavity scale,
+// tilt = resting pose in degrees, sdf = GLSL body: distance to the closed shape at p.
+// Only the code of the shapes on screen is sent to the GPU, so a new shape costs one row here
+const SHAPES = {
+  'Cube': { inner: 1.00, bound: [1.00, 1.00, 1.00], cut: 1.00, tilt: [0, 0, 0], sdf: `
+    vec3 q = abs(p) - 1.0 + uEdge;
+    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - uEdge;` },
+  'Sphere': { inner: 1.20, bound: [1.20, 1.20, 1.20], cut: 1.00, tilt: [0, 0, 0], sdf: `
+    return length(p) - 1.20;` },
+  'Octahedron': { inner: 0.85, bound: [1.48, 1.48, 1.48], cut: 0.76, tilt: [0, 0, 0], sdf: `
+    vec3 a = softAbs(p);
+    return (a.x + a.y + a.z - 1.48) * 0.57735;` },
+  'Dodecahedron': { inner: 1.08, bound: [1.40, 1.40, 1.40], cut: 0.90, tilt: [0, 0, 18], sdf: `
+    vec3 a = softAbs(p);
+    float k = uEdge * 3.0;
+    float d = smax(dot(a, vec3(0.0, 0.52573, 0.85065)), dot(a, vec3(0.52573, 0.85065, 0.0)), k);
+    return smax(d, dot(a, vec3(0.85065, 0.0, 0.52573)), k) - 1.08;` },
+  'Pyramid': { inner: 0.70, bound: [1.20, 1.28, 1.20], cut: 0.84, tilt: [0, 0, 0], sdf: `
+    vec3 a = softAbs(p);
+    float k = uEdge * 3.0, y = p.y + 0.30;
+    float d = smax(a.x, a.z, k * 1.2) * 0.89 + y * 0.456;
+    return smax(d, -y, k) - 0.70;` },
+  'Hex Prism': { inner: 0.92, bound: [1.12, 0.94, 1.00], cut: 0.86, tilt: [0, 0, 0], sdf: `
+    vec3 a = softAbs(p);
+    float k = uEdge * 3.0;
+    return smax(smax(a.x * 0.86603 + a.z * 0.5, a.z, k) - 0.95, abs(p.y) - 0.92, k);` },
+  'Cylinder': { inner: 0.88, bound: [1.06, 0.92, 1.06], cut: 0.88, tilt: [0, 0, 0], sdf: `
+    return smax(length(p.xz) - 1.05, abs(p.y) - 0.90, uEdge * 3.9);` },
+  'Capsule': { inner: 0.74, bound: [0.74, 1.36, 0.74], cut: 0.70, tilt: [0, 0, 32], sdf: `
+    p.y -= clamp(p.y, -0.62, 0.62);
+    return length(p) - 0.74;` },
+  'Torus': { inner: 0.46, bound: [1.40, 0.46, 1.40], cut: 0.74, tilt: [58, 0, 14], sdf: `
+    return length(vec2(length(p.xz) - 0.93, p.y)) - 0.46;` },
+  'Twisted Column': { inner: 0.52, bound: [1.02, 1.30, 1.02], cut: 0.64, tilt: [0, 0, 0], sdf: `
+    float k = uEdge * 3.0;
+    vec2 q = abs(turn(p.xz, p.y * 0.95));
+    return smax(smax(q.x, q.y, k) - 0.72, abs(p.y) - 1.28, k) * 0.72;` },
+
+  // Sculptural forms
+  'Trefoil Knot': { inner: 0.20, bound: [1.47, 0.62, 1.47], cut: 0.62, tilt: [62, 0, 12], sdf: `
+    vec2 q = turn(vec2(length(p.xz) - 0.85, p.y), atan(p.z, p.x) * 1.5);
+    return (length(vec2(abs(q.x) - 0.335, q.y)) - 0.27) * 0.74;` },
+  'Mobius Ring': { inner: 0.30, bound: [1.47, 0.53, 1.47], cut: 0.62, tilt: [56, 0, 14], sdf: `
+    vec2 q = abs(turn(vec2(length(p.xz) - 0.94, p.y), atan(p.z, p.x) * 0.75));
+    return (smax(q.x, q.y, uEdge * 3.0) - 0.37) * 0.80;` },
+  'Linked Rings': { inner: 0.27, bound: [1.42, 1.02, 1.02], cut: 0.60, tilt: [24, 0, 20], sdf: `
+    vec3 a = p + vec3(0.40, 0.0, 0.0), b = p - vec3(0.40, 0.0, 0.0);
+    return min(length(vec2(length(a.xz) - 0.74, a.y)), length(vec2(length(b.xy) - 0.74, b.z))) - 0.27;` },
+  'Double Helix': { inner: 0.19, bound: [0.80, 1.34, 0.80], cut: 0.54, tilt: [0, 0, 24], sdf: `
+    vec2 q = turn(p.xz, p.y * 2.3);
+    float d = (length(vec2(abs(q.x) - 0.46, q.y)) - 0.31) * 0.66;
+    return smax(d, abs(p.y) - 1.32, uEdge * 4.0);` },
+  'Star Tetrahedron': { inner: 0.50, bound: [0.94, 0.94, 0.94], cut: 0.70, tilt: [0, 0, 0], sdf: `
+    float k = uEdge * 3.0, u = abs(p.x + p.y), w = abs(p.x - p.y);
+    return (min(smax(u - p.z, w + p.z, k), smax(u + p.z, w - p.z, k)) - 0.92) * 0.57735;` },
+  'Menger Cube': { inner: 0.36, bound: [1.04, 1.04, 1.04], cut: 0.72, tilt: [0, 0, 0], sdf: `
+    vec3 a = abs(p);
+    float k = uEdge * 2.0;
+    float box = smax(smax(a.x, a.y, k), a.z, k) - 1.04;
+    float hole = min(max(a.x, a.y), min(max(a.y, a.z), max(a.z, a.x))) - 0.36;
+    return smax(box, -hole, k);` },
+  'Gyroid Sphere': { inner: 0.22, bound: [1.30, 1.30, 1.30], cut: 0.66, tilt: [18, 0, 12], sdf: `
+    vec3 q = p * 3.6;
+    float d = (dot(sin(q), cos(q.yzx)) - 0.12) / 6.0;
+    return smax(d, length(p) - 1.30, uEdge * 2.5);` },
+  'Heart': { inner: 0.33, bound: [1.20, 1.26, 0.66], cut: 0.66, tilt: [0, 0, 0], sdf: `
+    vec3 q = p * 13.0;
+    q.x = sqrt(q.x * q.x + 0.35);
+    q.y = 4.0 + 1.2 * q.y - q.x * sqrt(max((20.0 - q.x) / 15.0, 0.0));
+    q.z *= 2.0 - q.y / 15.0;
+    return (length(q) - 15.0) * 0.042;` },
+  'Swirl Blossom': { inner: 0.60, bound: [1.30, 1.10, 1.30], cut: 0.86, tilt: [16, 0, 12], sdf: `
+    float r = max(length(p), 1e-3), s = length(p.xz) / r;
+    float petals = cos(atan(p.z, p.x) * 6.0 + p.y * 3.4);
+    return (r - 1.06 - 0.22 * s * s * s * petals) * 0.60;` },
+  'Molecule': { inner: 0.60, bound: [1.36, 1.30, 1.36], cut: 0.55, tilt: [0, 0, 10], sdf: `
+    float d = length(p) - 0.60;
+    d = smin(d, length(p - vec3(0.52, 0.62, 0.40)) - 0.40, 0.30);
+    d = smin(d, length(p - vec3(-0.78, 0.26, 0.34)) - 0.44, 0.30);
+    d = smin(d, length(p - vec3(0.12, -0.48, 0.74)) - 0.38, 0.30);
+    d = smin(d, length(p - vec3(0.72, -0.38, -0.44)) - 0.46, 0.30);
+    return smin(d, length(p - vec3(-0.34, -0.14, -0.86)) - 0.42, 0.30);` }
+};
+
+const PALETTES = {
+  'Afterglow':   { outerColor: '#08070c', stop1Color: '#1a1f8f', stop2Color: '#b0187c', stop3Color: '#ff5a2b', stop4Color: '#ffd9a8', metalColor: '#f2b45f', backdropColor: '#565064' },
+  'Urushi':      { outerColor: '#070608', stop1Color: '#4a0608', stop2Color: '#c21a10', stop3Color: '#e9dcc4', stop4Color: '#0f3f3d', metalColor: '#f0b766', backdropColor: '#565064' },
+  'Glacier':     { outerColor: '#05080c', stop1Color: '#06324f', stop2Color: '#0f8fa6', stop3Color: '#a8e6df', stop4Color: '#fff3e2', metalColor: '#f1c9a0', backdropColor: '#565064' },
+  'Malachite':   { outerColor: '#040b08', stop1Color: '#04402e', stop2Color: '#0a8f5e', stop3Color: '#c9e88f', stop4Color: '#fff6d8', metalColor: '#f3cf8e', backdropColor: '#565064' },
+  'Porcelain':   { outerColor: '#b9b4ad', stop1Color: '#9fb0dc', stop2Color: '#3a62d9', stop3Color: '#101c5c', stop4Color: '#f6c9b0', metalColor: '#e9b98a', backdropColor: '#565064' },
+  'Aurora':      { outerColor: '#05070d', stop1Color: '#0a2a66', stop2Color: '#0fae88', stop3Color: '#9dffa0', stop4Color: '#e2c4ff', metalColor: '#d5e8ff', backdropColor: '#34505a' },
+  'Ultraviolet': { outerColor: '#07040f', stop1Color: '#2a0a80', stop2Color: '#7a1cff', stop3Color: '#ff3db8', stop4Color: '#ffd0f4', metalColor: '#ccd6ff', backdropColor: '#463a66' },
+  'Nebula':      { outerColor: '#06060e', stop1Color: '#0e1a6a', stop2Color: '#5a1fb0', stop3Color: '#12b4c6', stop4Color: '#ffb878', metalColor: '#f0c49a', backdropColor: '#414a68' },
+  'Magma':       { outerColor: '#0a0504', stop1Color: '#3a0503', stop2Color: '#c41405', stop3Color: '#ff7a12', stop4Color: '#ffe27a', metalColor: '#ffb84a', backdropColor: '#54403c' },
+  'Abyss':       { outerColor: '#02070c', stop1Color: '#031f48', stop2Color: '#0650b4', stop3Color: '#14c8e6', stop4Color: '#dcfff4', metalColor: '#d8dfe6', backdropColor: '#2f4a5e' },
+  'Peacock':     { outerColor: '#030a0c', stop1Color: '#06405a', stop2Color: '#0a9c8c', stop3Color: '#e0a21c', stop4Color: '#ff6238', metalColor: '#f0c060', backdropColor: '#3e585c' },
+  'Miami':       { outerColor: '#08060f', stop1Color: '#1450c8', stop2Color: '#16d0d6', stop3Color: '#ff62ae', stop4Color: '#ffe08a', metalColor: '#ffd6b0', backdropColor: '#62506e' },
+  'Rose Quartz': { outerColor: '#140a0e', stop1Color: '#5c1230', stop2Color: '#d1477a', stop3Color: '#ffb0be', stop4Color: '#fff0e6', metalColor: '#e8a58a', backdropColor: '#80626a' },
+  'Cognac':      { outerColor: '#080604', stop1Color: '#2e1405', stop2Color: '#8a3c0c', stop3Color: '#e09a3a', stop4Color: '#fbe6bd', metalColor: '#ffd08a', backdropColor: '#5e5348' },
+  'Acid':        { outerColor: '#060806', stop1Color: '#123a12', stop2Color: '#4fc414', stop3Color: '#e6ff1a', stop4Color: '#ffffff', metalColor: '#d9dde3', backdropColor: '#48503f' },
+  'Silver Ghost':{ outerColor: '#060708', stop1Color: '#1d2126', stop2Color: '#6b747e', stop3Color: '#c3cad1', stop4Color: '#ffffff', metalColor: '#e6ebf0', backdropColor: '#5a5e64' },
+  'Opal':        { outerColor: '#b4aebc', stop1Color: '#f0a0c4', stop2Color: '#7fa8ff', stop3Color: '#90f0d4', stop4Color: '#fff0b8', metalColor: '#e8c0a8', backdropColor: '#8a8498' },
+  'Coral Reef':  { outerColor: '#bdb6ac', stop1Color: '#ffb39a', stop2Color: '#ff5040', stop3Color: '#0a8c98', stop4Color: '#06304a', metalColor: '#f0c08a', backdropColor: '#8e867c' }
+};
+
+// ============================================================
+//  Shaders
+// ============================================================
+const FULLSCREEN_VERT = /* glsl */`
+in vec3 position;
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+// Closed bodies, shared by the scene and the floor shadow
+const bodyGlsl = (from, to) => /* glsl */`
+#define MORPH ${from === to ? 0 : 1}
+#define CUBE_A ${from === SHAPES.Cube ? 1 : 0}
+#define CUBE_B ${to === SHAPES.Cube ? 1 : 0}
+uniform float uMorph;                  // 0..1 between the two
+uniform float uEdge;
+
+float smin(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
+}
+
+float smax(float a, float b, float k) { return -smin(-a, -b, k); }
+
+vec3 softAbs(vec3 p) { return sqrt(p * p + uEdge * uEdge); }       // mirror planes with rounded edges
+vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+
+// Closed bodies, before any cut
+float sdFrom(vec3 p) {${from.sdf}
+}
+${from === to ? '' : `float sdTo(vec3 p) {${to.sdf}
+}`}
+
+float sdBody(vec3 p) {
+#if MORPH == 1
+  return mix(sdFrom(p), sdTo(p), uMorph);
+#else
+  return sdFrom(p);
+#endif
+}
+`;
+
+const FIELD_SIZE = 64;                 // cells per axis of the baked volume
+const FIELD_TILES = 8;                 // slices are laid out as 8 x 8 tiles
+
+// Once per frame: cavities and currents baked into a small volume (one draw call).
+// The ray marcher then needs two texture reads instead of twelve spheres and nine sines
+const FIELD_FRAG = /* glsl */`
+precision highp float;
+layout(location = 0) out vec4 outCut;   // xyz = gradient, w = distance to the cavities
+layout(location = 1) out vec4 outFlow;  // xyz = gradient, w = liquid field
+
+uniform vec4  uCavity[CAVITIES];       // xyz = centre, w = radius
+uniform float uBlend;                  // softness of merging cavities
+uniform vec3  uVolume;
+uniform float uFlowScale;
+uniform float uFlowTime;
+
+// Liquid field: repeated sine folding gives long silky currents
+float flowField(vec3 p) {
+  vec3 q = p * 1.35 * uFlowScale + vec3(0.3, 1.9, 4.2);
+  float a = 0.90;
+  for (int i = 0; i < 3; i++) {
+    q += a * sin(q.yzx * 1.15 + vec3(0.0, 1.7, 3.9) + uFlowTime * vec3(0.21, -0.17, 0.13));
+    q = vec3(0.80 * q.x + 0.60 * q.z, q.y, 0.80 * q.z - 0.60 * q.x) * 1.12;
+    a *= 0.72;
+  }
+  return 0.5 * (sin(q.x) + sin(q.y + 0.6 * q.z));
+}
+
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  ivec2 tile = px / FIELD_SIZE;
+  vec3 cell = vec3(px - tile * FIELD_SIZE, tile.y * FIELD_TILES + tile.x);
+  vec3 p = (cell / float(FIELD_SIZE - 1) * 2.0 - 1.0) * uVolume;
+
+  float cav = 10.0;
+  vec3 g = vec3(0.0);
+  for (int i = 0; i < CAVITIES; i++) {
+    vec3 v = p - uCavity[i].xyz;
+    float len = length(v);
+    float d = len - uCavity[i].w;
+    float h = max(uBlend - abs(cav - d), 0.0) / uBlend;
+    float w = d < cav ? 1.0 - 0.5 * h : 0.5 * h;     // weight of the new node
+    g = mix(g, v / max(len, 1e-5), w);
+    cav = min(cav, d) - h * h * uBlend * 0.25;
+  }
+  outCut = vec4(g, cav);
+
+  const float e = 0.01;
+  float f = flowField(p);
+  outFlow = vec4(vec3(flowField(p + vec3(e, 0, 0)), flowField(p + vec3(0, e, 0)), flowField(p + vec3(0, 0, e))) / e - f / e, f);
+}`;
+
+// Once per frame: very soft floor shadow in a tiny map
+const FLOOR_FRAG = /* glsl */`
+precision highp float;
+out vec4 outColor;
+uniform mat3 uObjToWorld;
+uniform mat3 uLightRot;
+//BODY
+void main() {
+  vec3 pw = vec3(0.0, -1.95, 0.0);
+  pw.xz = (gl_FragCoord.xy / 96.0 * 2.0 - 1.0) * 5.0;
+  vec3 ro = pw * uObjToWorld;                          // transpose = inverse
+  vec3 rd = normalize(vec3(-0.12, 1.0, 0.2)) * uLightRot * uObjToWorld;
+  float res = 1.0, t = 0.2;
+  for (int i = 0; i < 24; i++) {
+    float d = sdBody(ro + rd * t);
+    res = min(res, 0.5 + 0.5 * 2.2 * d / t);
+    if (res < 0.0) break;
+    t += clamp(d * 0.6, 0.06, 0.3);
+    if (t > 5.0) break;
+  }
+  res = max(res, 0.0);
+  outColor = vec4(res * res * (3.0 - 2.0 * res));
+}`;
+
+const SCENE_FRAG = /* glsl */`
+precision highp float;
+precision highp sampler2D;
+
+out vec4 outColor;
+
+uniform vec2  uResolution;
+uniform vec3  uCamPos;                 // object space
+uniform mat3  uCamMat;                 // camera to object space
+uniform mat3  uObjToWorld;
+uniform float uTanFov;
+
+uniform vec2  uJitter;                 // sub-pixel offset of this frame
+uniform float uDetail;                 // texture footprint relative to a rendered pixel
+uniform sampler2D uFieldCut;
+uniform sampler2D uFieldFlow;
+uniform sampler2D uFloor;
+uniform vec3  uVolume;
+
+uniform float uRim;
+uniform vec2  uInner;                  // inscribed radii of both shapes
+uniform float uScale;                  // blended inscribed radius, scales the relief
+uniform vec3  uBound;
+uniform float uAbstract;               // how far the coats drift from the shells of the body
+uniform float uFold;                   // height of the carved folds
+uniform float uSheets;                 // number of silk sheets from the skin to the heart
+
+uniform sampler2D uLayers;             // rgb = colour, a = metal mask
+uniform float uCoat;
+uniform float uMetalRough;
+uniform float uRelief;
+uniform float uGlow;
+uniform float uSheen;
+uniform vec3  uBackdrop;
+
+uniform float uKey;
+uniform float uRimLight;
+uniform float uFill;
+uniform float uShadow;
+uniform mat3  uLightRot;
+
+const float FLOOR_Y = -1.95;
+const float LAYER_TEX = 2048.0;
+
+float gPixel;
+
+//BODY
+
+// ------------------------------------------------------------
+//  Studio: large soft boxes around the object (world space)
+// ------------------------------------------------------------
+float softBox(vec3 d, vec3 L, vec3 R, vec2 size, float blur) {
+  float z = dot(d, L);
+  if (z < 0.02) return 0.0;
+  vec3 U = cross(L, R);
+  vec2 q = abs(vec2(dot(d, R), dot(d, U)) / z) - size;
+  vec2 m = 1.0 - smoothstep(vec2(-blur), vec2(blur), q);
+  return m.x * m.y;
+}
+
+vec3 studio(vec3 d, float rough) {
+  d = uLightRot * d;
+  float b = 0.05 + rough * 1.6;
+  float norm = 1.0 / (1.0 + rough * 2.2);
+  // Room: warm floor bounce, darker ceiling
+  vec3 col = uBackdrop * mix(0.34, 0.10, smoothstep(-0.7, 0.8, d.y)) * uFill;
+  // Overhead key with a gentle gradient across its surface
+  vec3 kl = normalize(vec3(-0.25, 1.0, 0.42));
+  float key = softBox(d, kl, normalize(cross(vec3(0, 0, 1), kl)), vec2(0.95, 0.55), b);
+  col += vec3(1.0, 0.965, 0.92) * key * (3.2 + 2.2 * d.x) * uKey * norm;
+  // Curtain of tall panels: gives the black lacquer its piano gloss
+  float az = atan(d.x, d.z);
+  float window = smoothstep(-0.95, -0.35, d.y) * (1.0 - smoothstep(0.35, 0.8, d.y));
+  float wide = pow(0.5 + 0.5 * cos(az * 5.0 + 0.7 + d.y * 0.8), 3.0) * (0.75 + 0.45 * sin(az * 2.0 + 1.0)) * 2.7;
+  wide *= mix(0.22, 1.0, smoothstep(-0.7, 0.25, d.z));      // dim behind the object, where Fresnel is strong
+  col += mix(vec3(0.70, 0.80, 1.0), vec3(1.0, 0.90, 0.82), 0.5 - 0.5 * sin(az)) * wide * window * uRimLight;
+  vec3 sl = normalize(vec3(-1.0, 0.0, 0.62));
+  col += vec3(1.0, 0.94, 0.86) * softBox(d, sl, normalize(cross(vec3(0, 1, 0), sl)), vec2(0.10, 1.5), b * 0.7) * 6.5 * uRimLight * norm;
+  // Low back light, tilted so that the top face carries a soft gradient
+  vec3 bl = normalize(vec3(0.45, 0.42, -1.0));
+  vec3 br = normalize(cross(normalize(vec3(0.35, 1.0, 0.0)), bl));
+  col += vec3(1.0, 0.93, 0.85) * softBox(d, bl, br, vec2(0.22, 0.42), 0.30 + b) * 2.6 * uRimLight * norm;
+  return col;
+}
+
+// Diffuse light from the same set-up
+vec3 irradiance(vec3 nw, float shadow, float ao) {
+  vec3 n = uLightRot * nw;
+  vec3 kl = normalize(vec3(-0.25, 1.0, 0.42));
+  vec3 e = vec3(1.0, 0.965, 0.92) * 2.1 * uKey * shadow * max(0.0, (dot(n, kl) + 0.15) / 1.15);
+  e += vec3(1.0, 0.93, 0.84) * 0.75 * uRimLight * ao * max(0.0, (dot(n, normalize(vec3(-1.0, 0.12, 0.55))) + 0.2) / 1.2);
+  e += vec3(0.72, 0.84, 1.0) * 0.45 * uRimLight * ao * max(0.0, (dot(n, normalize(vec3(1.0, 0.28, 0.35))) + 0.3) / 1.3);
+  e += uBackdrop * mix(0.55, 0.30, n.y * 0.5 + 0.5) * uFill * ao;
+  return e;
+}
+
+// ------------------------------------------------------------
+//  Geometry
+// ------------------------------------------------------------
+// ------------------------------------------------------------
+//  Baked volume, read with manual interpolation between slices
+// ------------------------------------------------------------
+vec3 fieldCell(vec3 p) {
+  return clamp(p / uVolume * 0.5 + 0.5, 0.0, 1.0) * float(FIELD_SIZE - 1);
+}
+
+vec4 readField(sampler2D field, vec3 g) {
+  const float n = float(FIELD_SIZE), tiles = float(FIELD_TILES);
+  float z = min(floor(g.z), n - 2.0);
+  vec2 a = vec2(mod(z, tiles), floor(z / tiles));
+  vec2 b = vec2(mod(z + 1.0, tiles), floor((z + 1.0) / tiles));
+  vec2 c = g.xy + 0.5;
+  const float texel = 1.0 / (n * tiles);
+  return mix(textureLod(field, (a * n + c) * texel, 0.0), textureLod(field, (b * n + c) * texel, 0.0), g.z - z);
+}
+
+// Smooth union of body and cavities, w = weight of the cavity side
+float carve(float body, float cav, out float w) {
+  float k = uRim * 2.0;
+  float a = -body;
+  float h = max(k - abs(a - cav), 0.0) / k;
+  w = cav < a ? 1.0 - 0.5 * h : 0.5 * h;
+  return h * h * k * 0.25 - min(a, cav);
+}
+
+float mapSolid(vec3 p) {
+  float body = sdBody(p);
+  if (body > 0.6) return body;
+  float w;
+  return carve(body, readField(uFieldCut, fieldCell(p)).w, w);
+}
+
+vec3 bodyGradient(vec3 p) {
+  const vec2 e = vec2(1.0, -1.0) * 0.0015;
+  return normalize(e.xyy * sdBody(p + e.xyy) + e.yyx * sdBody(p + e.yyx)
+                 + e.yxy * sdBody(p + e.yxy) + e.xxx * sdBody(p + e.xxx));
+}
+
+// Cube: exact shells near the skin, softer shells further in
+float cubeDepth(vec3 p) {
+  vec3 a = abs(p);
+  const float k = 0.16;
+  float m = max(a.x, a.y);
+  float h = max(k - abs(a.x - a.y), 0.0) / k;
+  m += h * h * k * 0.25;
+  h = max(k - abs(m - a.z), 0.0) / k;
+  m = max(m, a.z) + h * h * k * 0.25;
+  m = min(m, 1.0);
+  vec3 p2 = p * p;
+  float soft = sqrt(sqrt(dot(p2, p2)));
+  return 1.0 - mix(m, soft, 1.0 - smoothstep(0.62, 0.95, m));
+}
+
+// Depth below the skin of any shape: 0 on the surface, 1 in the heart
+float shellDepth(vec3 p) {
+#if CUBE_A == 1
+  float d = cubeDepth(p);
+#else
+  float d = -sdFrom(p) / uInner.x;
+#endif
+#if MORPH == 1
+#if CUBE_B == 1
+  float e = cubeDepth(p);
+#else
+  float e = -sdTo(p) / uInner.y;
+#endif
+  // Blend real distances, so the skin stays black while the body melts
+  d = min(mix(d * uInner.x, e * uInner.y, uMorph), -sdBody(p)) / uScale;
+#endif
+  return d;
+}
+
+// Coat coordinate after the currents have dragged the sheets around
+float coatFrom(float depth, float flow) {
+  float m = smoothstep(0.075, 0.34, depth) * min(uAbstract, 1.0);
+  float c = depth + (flow * 0.36 + 0.05) * uAbstract * m;
+  // Never fall back to the black skin: keep a gentle slope into the block
+  float low = 0.088 + (depth - 0.088) * 0.30;
+  if (depth < 0.088) return c;
+  float k = 0.002 + 0.07 * m;
+  float h = max(k - abs(c - low), 0.0) / k;
+  return max(c, low) + h * h * k * 0.25;
+}
+
+// Every sheet swells towards its lip and then drops onto the next one
+float sheetHeight(float c) {
+  float x = fract(c * uSheets);
+  const float w = 0.20;
+  float rise = min(x / (1.0 - w), 1.0);
+  float fall = 0.5 + 0.5 * cos(3.14159265 * clamp((x - 1.0 + w) / w, 0.0, 1.0));
+  return rise * rise * (1.6 - 0.6 * rise) * fall;
+}
+
+// Safe step towards the carved relief: positive outside, below zero inside
+float mapRelief(vec3 p, float amp) {
+  float body = sdBody(p);
+  if (body > 0.6) return (body - amp * 0.55) * 0.95;
+  vec3 cell = fieldCell(p);
+  vec4 cutter = readField(uFieldCut, cell);
+  float w;
+  float d = carve(body, cutter.w, w);
+  if (d > 0.012 + amp * 0.55) return (d - amp * 0.55) * 0.95;    // cheap far away
+  if (w <= 0.0) return d * 0.95;                                 // plain skin has no relief
+  vec3 g = -cutter.xyz;
+  if (w < 1.0) g = -mix(-bodyGradient(p), cutter.xyz, w);
+  float len = length(g);
+  vec3 wall = p - g * (d / max(len, 1e-5));
+  float depth = shellDepth(wall);
+  float m = smoothstep(0.06, 0.20, depth) * smoothstep(0.62, 0.96, len);   // folds calm down on the crests
+  if (m <= 0.0) return d * 0.95;
+  float c = coatFrom(depth, readField(uFieldFlow, fieldCell(wall)).w);
+  return (d - (sheetHeight(c) - 0.45) * amp * m) * 0.6;
+}
+
+// Everything the shading needs to know about a wall point, evaluated once
+struct Wall { vec3 n; float shell; float coat; vec3 grad; float relief; };
+
+Wall wallAt(vec3 p) {
+  Wall o;
+  vec4 cutter = readField(uFieldCut, fieldCell(p));
+  float w;
+  float d = carve(sdBody(p), cutter.w, w);
+  vec3 g = -cutter.xyz;
+  if (w < 1.0) g = -mix(-bodyGradient(p), cutter.xyz, w);
+  float len = length(g);
+  o.n = g / max(len, 1e-5);
+  vec3 wall = p - o.n * d;
+  o.shell = shellDepth(wall);
+  o.relief = smoothstep(0.06, 0.20, o.shell) * smoothstep(0.62, 0.96, len);
+  vec4 flow = readField(uFieldFlow, fieldCell(wall));
+  o.coat = coatFrom(o.shell, flow.w);
+  const float h = 0.004;
+  o.grad = vec3(coatFrom(shellDepth(wall + vec3(h, 0, 0)), flow.w + flow.x * h),
+                coatFrom(shellDepth(wall + vec3(0, h, 0)), flow.w + flow.y * h),
+                coatFrom(shellDepth(wall + vec3(0, 0, h)), flow.w + flow.z * h)) - o.coat;
+  o.grad /= h;
+  o.grad -= o.n * dot(o.grad, o.n);
+  return o;
+}
+
+vec2 boxSpan(vec3 ro, vec3 rd, vec3 h) {
+  vec3 m = 1.0 / rd;
+  vec3 a = -m * ro, b = abs(m) * h;
+  vec3 t0 = a - b, t1 = a + b;
+  return vec2(max(max(t0.x, t0.y), t0.z), min(min(t1.x, t1.y), t1.z));
+}
+
+// Distance along the camera ray, negative = miss
+float marchRelief(vec3 ro, vec3 rd) {
+  vec2 span = boxSpan(ro, rd, uBound);
+  if (span.y <= max(span.x, 0.0)) return -1.0;
+  float amp = 0.055 * uFold * uScale;
+  float t = max(span.x, 0.0), tPrev = t, last = 1.0;
+  float eps = max(0.0006, t * gPixel * 0.2);
+  for (int i = 0; i < RAY_STEPS; i++) {
+    float d = mapRelief(ro + rd * t, amp);
+    if (d < eps) {
+      if (d < -eps) {
+        // Stepped through a thin lip: bisect back to its front side
+        float lo = tPrev, hi = t;
+        for (int j = 0; j < 5; j++) {
+          float mid = 0.5 * (lo + hi);
+          if (mapRelief(ro + rd * mid, amp) < 0.0) hi = mid; else lo = mid;
+        }
+        t = hi;
+      }
+      return t;
+    }
+    tPrev = t;
+    last = d;
+    t += d;
+    if (t > span.y) return -1.0;
+  }
+  return last < 0.02 ? t : -1.0;      // grazing rays that ran out of steps still belong to the wall
+}
+
+// Reflected ray against the smooth solid
+float marchSolid(vec3 ro, vec3 rd) {
+  float end = boxSpan(ro, rd, uBound).y;
+  float t = 0.01, last = 1.0;
+  for (int i = 0; i < REFLECT_STEPS; i++) {
+    if (t > end) return -1.0;
+    last = mapSolid(ro + rd * t);
+    if (last < 0.0015) return t;
+    t += last * 0.95;
+  }
+  return last < 0.02 ? t : -1.0;
+}
+
+// Coarse visibility of the studio along a reflected ray
+float openness(vec3 ro, vec3 rd) {
+  float end = boxSpan(ro, rd, uBound).y;
+  float res = 1.0, t = 0.06;
+  for (int i = 0; i < 9; i++) {
+    if (t > end) break;
+    float d = mapSolid(ro + rd * t);
+    res = min(res, 9.0 * d / t);
+    if (res < 0.02) return 0.0;
+    t += clamp(d, 0.06, 0.45);
+  }
+  return res;
+}
+
+float softShadow(vec3 ro, vec3 rd, float k) {
+  float end = boxSpan(ro, rd, uBound).y;               // nothing can cast a shadow outside the box
+  float res = 1.0, t = 0.03;
+  for (int i = 0; i < 18; i++) {
+    if (t > end) break;
+    float d = mapSolid(ro + rd * t);
+    res = min(res, 0.5 + 0.5 * k * d / t);
+    if (res < 0.0) break;
+    t += clamp(d, 0.03, 0.35);
+  }
+  res = max(res, 0.0);
+  return res * res * (3.0 - 2.0 * res);
+}
+
+float ambientOcclusion(vec3 p, vec3 n) {
+  float o = 0.0, w = 1.0;
+  for (int i = 1; i <= 4; i++) {
+    float h = 0.0385 * float(i) * float(i);
+    o += (h - mapSolid(p + n * h)) * w;
+    w *= 0.62;
+  }
+  return clamp(1.0 - 1.15 * o, 0.0, 1.0);
+}
+
+// ------------------------------------------------------------
+//  Lacquer sheets
+// ------------------------------------------------------------
+struct Surface { vec3 color; float metal; vec3 n; float depth; vec3 along; float fold; };
+
+Surface lacquer(Wall wall, vec3 n, vec3 rd, float foot) {
+  Surface s;
+  vec3 g = wall.grad;
+  float shell = wall.shell, depth = wall.coat;
+  vec3 gt = g - n * dot(g, n);                       // gradient along the surface
+  float rate = length(gt);
+  float ndv = max(-dot(n, rd), 0.12);
+  // Exact pixel footprint across the layers
+  vec3 along = gt / max(rate, 1e-4);
+  float stretch = 1.0 / sqrt(max(1.0 - pow(dot(along, rd), 2.0), ndv * ndv));
+  float fw = rate * foot * stretch;
+  float x = clamp(depth, 0.0, 1.0);
+  float lod = max(log2(fw * LAYER_TEX), 0.0);
+  vec4 c = textureLod(uLayers, vec2(x, 0.5), lod);
+  s.color = c.rgb;
+  s.metal = c.a;
+  s.depth = max(depth, 0.0);
+  s.along = along;
+  float sx = fract(depth * uSheets);
+  float shade = mix(0.30, 1.0, smoothstep(0.0, 0.5, sx));
+  s.fold = mix(1.0, mix(shade, 0.8, clamp(fw * uSheets * 1.5, 0.0, 1.0)), smoothstep(0.05, 0.2, shell) * min(uFold, 1.0));
+  // Metal inlays sit slightly proud of the lacquer
+  float e = max(fw, 0.0022);
+  float bump = textureLod(uLayers, vec2(x + e, 0.5), lod).a - textureLod(uLayers, vec2(x - e, 0.5), lod).a;
+  s.n = normalize(n - along * bump * uRelief * 0.32 * smoothstep(0.02, 0.25, rate) / (1.0 + fw * 500.0));
+  return s;
+}
+
+// ------------------------------------------------------------
+//  Shading
+// ------------------------------------------------------------
+vec3 toWorld(vec3 d) { return uObjToWorld * d; }
+
+vec3 shadeBase(vec3 p, vec3 rd, Surface s, float shadow, float ao) {
+  // Multi-bounce occlusion keeps cavities rich instead of grey
+  vec3 aoc = pow(vec3(max(ao, 0.02)), 1.0 - 0.55 * s.color);
+  vec3 light = irradiance(toWorld(s.n), shadow, ao);
+  vec3 diff = s.color * light * aoc * (1.0 - s.metal) * 0.62;
+  vec3 spec = vec3(0.0);
+  if (s.metal > 0.004) {
+    float ndv = max(-dot(s.n, rd), 0.0);
+    vec3 f = s.color + (1.0 - s.color) * pow(1.0 - ndv, 5.0);
+    spec = f * studio(toWorld(reflect(rd, s.n)), uMetalRough) * mix(ao, 1.0, 0.25) * mix(0.45, 1.0, shadow);
+    spec += s.color * light * aoc * 0.22;
+  }
+  // Silk: a soft anisotropic highlight running across the currents
+  vec3 L = normalize(vec3(-0.25, 1.0, 0.42)) * uLightRot * uObjToWorld;
+  float th = dot(s.along, normalize(L - rd));
+  float silk = pow(max(1.0 - th * th, 0.0), 10.0) * max(dot(s.n, L) * 0.5 + 0.5, 0.0);
+  vec3 sheen = mix(s.color, vec3(1.0), 0.18) * silk * smoothstep(0.05, 0.3, s.depth) * uSheen * ao * 0.55 * (0.35 + 0.65 * shadow);
+  diff += sheen * (1.0 - 0.5 * s.metal);
+  // Light soaking through the coats from the heart of the block
+  vec3 glow = s.color * s.color * smoothstep(0.08, 0.75, s.depth) * uGlow * (1.0 - 0.6 * s.metal);
+  return diff + spec * s.metal + glow;
+}
+
+// Colour seen by a reflected ray
+vec3 traceReflection(vec3 ro, vec3 rd, float dist) {
+  float t = marchSolid(ro, rd);
+  if (t < 0.0) return studio(toWorld(rd), 0.0);
+  vec3 p = ro + rd * t;
+  Wall wall = wallAt(p);
+  vec3 n = wall.n;
+  Surface s = lacquer(wall, n, rd, (dist + t) * gPixel * 2.0);
+  float ao = clamp(0.35 + 0.65 * mapSolid(p + n * 0.25) / 0.25, 0.0, 1.0);
+  vec3 col = shadeBase(p, rd, s, 0.75 * ao, ao);
+  float fr = 0.04 + 0.96 * pow(1.0 - max(-dot(s.n, rd), 0.0), 5.0);
+  return col + studio(toWorld(reflect(rd, s.n)), 0.0) * fr * uCoat * ao;
+}
+
+vec3 backdrop(vec3 roW, vec3 rdW, vec2 uv) {
+  // Seamless paper sweep: no horizon line, only light falling off
+  float g = exp(-dot(uv * vec2(0.62, 0.8) - vec2(-0.12, 0.16), uv * vec2(0.62, 0.8) - vec2(-0.12, 0.16)) * 0.9);
+  vec3 col = uBackdrop * mix(0.12, 0.72, g);
+  if (rdW.y < -0.01) {
+    float t = (FLOOR_Y - roW.y) / rdW.y;
+    vec3 p = roW + rdW * t;
+    float r = length(p.xz);
+    if (r < 5.0) {
+      float sh = textureLod(uFloor, p.xz * 0.1 + 0.5, 0.0).r;
+      float contact = exp(-r * r * 0.42);
+      float fade = 1.0 - smoothstep(2.6, 5.0, r);
+      col *= 1.0 - uShadow * fade * (0.78 * (1.0 - sh) + 0.22 * contact);
+    }
+  }
+  return col;
+}
+
+// rgb = light, a = distance along the ray (negative = backdrop)
+vec4 render(vec2 frag) {
+  vec2 uv = (2.0 * frag - uResolution) / uResolution.y;
+  vec3 rd = uCamMat * normalize(vec3(uv * uTanFov, -1.0));
+  vec3 ro = uCamPos;
+  float t = marchRelief(ro, rd);
+  if (t < 0.0) return vec4(backdrop(toWorld(ro), toWorld(rd), uv), -1.0);
+
+  vec3 p = ro + rd * t;
+  float foot = t * gPixel * uDetail;
+  vec3 lightDir = normalize(vec3(-0.25, 1.0, 0.42)) * uLightRot * uObjToWorld;
+
+  // Relief normal from the slope of the sheets
+  Wall wall = wallAt(p);
+  vec3 n = wall.n;
+  float amp = 0.055 * uFold * uScale * wall.relief;
+  if (amp > 0.0) {
+    float e = clamp(length(wall.grad) * foot * 0.7, 0.0008, 0.02);
+    float slope = (sheetHeight(wall.coat + e) - sheetHeight(wall.coat - e)) / (2.0 * e);
+    n = normalize(n - wall.grad * slope * amp);
+  }
+
+  Surface s = lacquer(wall, n, rd, foot);
+  float ao = ambientOcclusion(p, n) * s.fold;
+  float ndl = dot(n, lightDir);
+  float shadow = ndl > -0.15 ? softShadow(p + n * 0.045, lightDir, 5.0) : 0.0;
+  vec3 col = shadeBase(p, rd, s, shadow, ao);
+
+  // Polished clear coat over everything
+  float ndv = max(-dot(s.n, rd), 0.0);
+  float F = min((0.06 + 0.94 * pow(1.0 - ndv, 5.0)) * uCoat, 1.0);
+  F *= mix(1.0, 0.55 * s.fold, smoothstep(0.08, 0.25, s.depth));      // satin inside, piano gloss outside
+  vec3 r = reflect(rd, s.n);
+  if (dot(r, n) < 0.0) r = reflect(r, n);
+
+  // Weak satin reflections see only the lights, strong ones trace the scene
+  float traced = smoothstep(0.034, 0.05, F);
+  vec3 refl = vec3(0.0);
+  if (traced < 1.0) {
+    float open = openness(p + n * 0.02, r);
+    refl = mix(s.color * 0.35, studio(toWorld(r), 0.0), open);
+  }
+  if (traced > 0.0) refl = mix(refl, traceReflection(p + n * 0.006, r, t), traced);
+  return vec4(col * (1.0 - F * 0.8) + refl * F, t);
+}
+
+void main() {
+  gPixel = 2.0 * uTanFov / uResolution.y;
+  vec4 c = render(gl_FragCoord.xy + uJitter);
+  if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, -1.0);
+  outColor = vec4(min(c.rgb, vec3(20.0)), c.a);
+}`;
+
+// Temporal reconstruction: replaces 4x supersampling and SMAA, and upsamples to the output size
+const TEMPORAL_FRAG = /* glsl */`
+precision highp float;
+precision highp sampler2D;
+out vec4 outColor;
+
+uniform sampler2D tScene;
+uniform sampler2D tHistory;
+uniform vec2  uResolution;             // rendered size
+uniform vec2  uOutput;                 // output size
+uniform vec2  uJitter;
+uniform vec3  uCamPos;
+uniform mat3  uCamMat;
+uniform float uTanFov;
+uniform vec3  uPrevCamPos;
+uniform mat3  uPrevCamMat;
+uniform float uPrevTanFov;
+uniform float uKeep;                   // 0 = ignore the history
+
+vec3 squeeze(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+vec3 expand(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.02); }
+vec3 toYCoCg(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
+vec3 toRGB(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+
+// Catmull-Rom in five taps keeps the history sharp
+vec3 readHistory(vec2 uv) {
+  vec2 pos = uv * uOutput, c = floor(pos - 0.5) + 0.5, f = pos - c;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 t0 = (c - 1.0) / uOutput, t3 = (c + 2.0) / uOutput, t12 = (c + w2 / w12) / uOutput;
+  vec4 sum = vec4(squeeze(textureLod(tHistory, vec2(t12.x, t0.y), 0.0).rgb), 1.0) * w12.x * w0.y
+           + vec4(squeeze(textureLod(tHistory, vec2(t0.x, t12.y), 0.0).rgb), 1.0) * w0.x * w12.y
+           + vec4(squeeze(textureLod(tHistory, t12, 0.0).rgb), 1.0) * w12.x * w12.y
+           + vec4(squeeze(textureLod(tHistory, vec2(t3.x, t12.y), 0.0).rgb), 1.0) * w3.x * w12.y
+           + vec4(squeeze(textureLod(tHistory, vec2(t12.x, t3.y), 0.0).rgb), 1.0) * w12.x * w3.y;
+  return max(sum.rgb / sum.w, 0.0);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uOutput;
+  vec2 pos = uv * uResolution - uJitter;
+  ivec2 base = ivec2(floor(pos)), top = ivec2(uResolution) - 1;
+
+  vec3 mean = vec3(0.0), square = vec3(0.0), now = vec3(0.0);
+  float weight = 0.0, nearest = 1e5;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 q = base + ivec2(x, y);
+    vec4 s = texelFetch(tScene, clamp(q, ivec2(0), top), 0);
+    vec3 c = toYCoCg(squeeze(s.rgb));
+    vec2 d = vec2(q) + 0.5 - pos;
+    float w = exp(-3.2 * dot(d, d));
+    now += c * w; weight += w;
+    mean += c; square += c * c;
+    if (s.a > 0.0) nearest = min(nearest, s.a);
+  }
+  now /= weight; mean /= 9.0;
+  vec3 spread = sqrt(max(square / 9.0 - mean * mean, 0.0)) * 1.25 + 0.0015;
+
+  // Follow the surface of the rotating object into the previous frame
+  vec2 back = uv;
+  float aspect = uOutput.x / uOutput.y;
+  if (nearest < 1e4) {
+    vec3 rd = uCamMat * normalize(vec3((uv * 2.0 - 1.0) * vec2(aspect, 1.0) * uTanFov, -1.0));
+    vec3 q = (uCamPos + rd * nearest - uPrevCamPos) * uPrevCamMat;
+    back = q.xy / (-q.z * uPrevTanFov * vec2(aspect, 1.0)) * 0.5 + 0.5;
+  }
+  vec2 miss = (fract(pos) - 0.5) * uOutput / uResolution;      // distance to this frame's sample
+  float blend = mix(0.045, 0.13, exp(-2.5 * dot(miss, miss)));
+  if (uKeep < 0.5 || any(lessThan(back, vec2(0.0))) || any(greaterThan(back, vec2(1.0)))) blend = 1.0;
+
+  vec3 result = now;
+  if (blend < 1.0) {
+    vec3 past = toYCoCg(readHistory(back));
+    vec3 away = past - mean;
+    vec3 unit = abs(away / spread);
+    past = mean + away / max(1.0, max(unit.x, max(unit.y, unit.z)));     // reject stale colours
+    result = mix(past, now, blend);
+  }
+  outColor = vec4(expand(max(toRGB(result), 0.0)), 1.0);
+}`;
+
+const COPY_FRAG = /* glsl */`
+precision highp float;
+uniform highp sampler2D tScene;
+out vec4 outColor;
+void main() { outColor = texelFetch(tScene, ivec2(gl_FragCoord.xy), 0); }`;
+
+// Tone mapping, colour space and dithering in a single pass
+const FINAL_FRAG = /* glsl */`
+precision highp float;
+out vec4 outColor;
+uniform highp sampler2D tDiffuse;
+uniform float uSharpen;                // gives back the crispness lost in the reconstruction
+uniform float uSeed;
+#include <tonemapping_pars_fragment>
+#include <colorspace_pars_fragment>
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy), top = textureSize(tDiffuse, 0) - 1;
+  vec3 c = texelFetch(tDiffuse, px, 0).rgb;
+  if (uSharpen > 0.0) {
+    vec3 a = texelFetch(tDiffuse, min(px + ivec2(1, 0), top), 0).rgb, b = texelFetch(tDiffuse, max(px - ivec2(1, 0), 0), 0).rgb;
+    vec3 d = texelFetch(tDiffuse, min(px + ivec2(0, 1), top), 0).rgb, e = texelFetch(tDiffuse, max(px - ivec2(0, 1), 0), 0).rgb;
+    vec3 low = min(c, min(min(a, b), min(d, e))), high = max(c, max(max(a, b), max(d, e)));
+    c = clamp(c + (c * 4.0 - a - b - d - e) * uSharpen, low * 0.9, high * 1.1);
+  }
+  c = ACESFilmicToneMapping(c);
+  c = sRGBTransferOETF(vec4(c, 1.0)).rgb;
+  c += (hash(gl_FragCoord.xy + uSeed) - 0.5) / 255.0 * 1.8;     // dithering against banding
+  outColor = vec4(c, 1.0);
+}`;
+
+// ============================================================
+//  Layer texture: the recipe of the lacquer block, outside to inside
+// ============================================================
+function mulberry32(seed) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const LAYER_WIDTH = 2048;
+const layerData = new Uint8Array(LAYER_WIDTH * 4);
+const layerTexture = new THREE.DataTexture(layerData, LAYER_WIDTH, 1, THREE.RGBAFormat);
+layerTexture.colorSpace = THREE.SRGBColorSpace;
+layerTexture.wrapS = THREE.ClampToEdgeWrapping;
+layerTexture.wrapT = THREE.ClampToEdgeWrapping;
+layerTexture.magFilter = THREE.LinearFilter;
+layerTexture.minFilter = THREE.LinearMipmapLinearFilter;
+layerTexture.generateMipmaps = true;
+
+const mixColor = new THREE.Color();
+const rampStops = Array.from({ length: 5 }, () => new THREE.Color());
+const metalLeaf = new THREE.Color();
+
+// Colour of the ramp at 0..1, stored back into mixColor
+function rampColor(k) {
+  const x = Math.min(0.9999, Math.max(0, k)) * (rampStops.length - 1);
+  const i = Math.floor(x), f = x - i;
+  mixColor.copy(rampStops[i]).lerp(rampStops[i + 1], f * f * (3 - 2 * f));
+}
+function buildLayers() {
+  rampStops[0].set(PARAMS.outerColor);
+  rampStops[1].set(PARAMS.stop1Color);
+  rampStops[2].set(PARAMS.stop2Color);
+  rampStops[3].set(PARAMS.stop3Color);
+  rampStops[4].set(PARAMS.stop4Color);
+  metalLeaf.set(PARAMS.metalColor);
+  const random = mulberry32(12);
+  const count = PARAMS.sheetCount;
+  const heart = 0.74;                                  // from here on everything is metal leaf
+  const skinLines = [[0.034, 0.0042], [0.0502, 0.0022]];
+  const sheets = Array.from({ length: count + 1 }, () => ({
+    drift: (random() - 0.5) * 0.10,
+    lip: random() < PARAMS.goldAmount ? 0.055 + random() * 0.05 : 0,
+    thread: random() < 0.45 * PARAMS.goldAmount ? 0.30 + random() * 0.4 : -1
+  }));
+  for (let x = 0; x < LAYER_WIDTH; x++) {
+    const d = (x + 0.5) / LAYER_WIDTH;
+    const id = Math.floor(d * count), f = d * count - id;
+    const sheet = sheets[id];
+    let metal = 0;
+    if (d < 0.062) {
+      // Skin: deep outer lacquer with two hairlines of metal
+      rampColor(0);
+      for (const [at, width] of skinLines) if (d > at && d < at + width) metal = 1;
+    } else if (d > heart) {
+      metal = 1;
+      if (f > 0.97) { metal = 0; rampColor(0); }
+    } else {
+      // Silk: the colour glides inside a sheet and jumps a little at its lip
+      const t = (d - 0.062) / (heart - 0.062);
+      rampColor(Math.max(0.03, Math.pow(t, 0.85) + sheet.drift + (f - 0.5) * 0.16));
+      mixColor.multiplyScalar(0.72 + 0.42 * f);
+      if (f > 0.86 - sheet.lip && f < 0.86) metal = sheet.lip > 0 ? 1 : 0;
+      if (sheet.thread > 0 && Math.abs(f - sheet.thread) < 0.012) metal = 1;
+    }
+    if (metal) mixColor.copy(metalLeaf);
+    mixColor.convertLinearToSRGB();
+    layerData[x * 4] = Math.min(255, mixColor.r * 255);
+    layerData[x * 4 + 1] = Math.min(255, mixColor.g * 255);
+    layerData[x * 4 + 2] = Math.min(255, mixColor.b * 255);
+    layerData[x * 4 + 3] = metal ? 255 : 0;
+  }
+  layerTexture.needsUpdate = true;
+}
+
+// ============================================================
+//  Renderer and passes
+// ============================================================
+const renderer = new THREE.WebGLRenderer({
+  antialias: false, depth: false, stencil: false, powerPreference: 'high-performance'
+});
+renderer.autoClear = false;                             // every pass covers its whole target
+document.body.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+
+const TRAIL = 3;                       // cavity nodes per cutter: the opening and its healing wake
+const CUTS = 4;
+const vec4List = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 9, 0.1));
+
+const uniforms = {
+  uResolution: { value: new THREE.Vector2(1, 1) },
+  uCamPos: { value: new THREE.Vector3() },
+  uCamMat: { value: new THREE.Matrix3() },
+  uObjToWorld: { value: new THREE.Matrix3() },
+  uTanFov: { value: 0.25 },
+  uJitter: { value: new THREE.Vector2() },
+  uDetail: { value: 1 },
+  uFieldCut: { value: null },
+  uFieldFlow: { value: null },
+  uFloor: { value: null },
+  uVolume: { value: new THREE.Vector3(1, 1, 1) },
+  uCavity: { value: vec4List(CUTS * TRAIL) },
+  uRim: { value: 0 },
+  uMorph: { value: 0 },
+  uInner: { value: new THREE.Vector2(1, 1) },
+  uScale: { value: 1 },
+  uBlend: { value: 0.34 },
+  uBound: { value: new THREE.Vector3(1, 1, 1) },
+  uEdge: { value: 0 },
+  uAbstract: { value: 1 },
+  uFlowScale: { value: 1 },
+  uFold: { value: 1 },
+  uFlowTime: { value: 0 },
+  uSheets: { value: 11 },
+  uSheen: { value: 0 },
+  uLayers: { value: layerTexture },
+  uCoat: { value: 1 },
+  uMetalRough: { value: 0.3 },
+  uRelief: { value: 0.5 },
+  uGlow: { value: 0 },
+  uBackdrop: { value: new THREE.Color() },
+  uKey: { value: 1 },
+  uRimLight: { value: 1 },
+  uFill: { value: 1 },
+  uShadow: { value: 1 },
+  uLightRot: { value: new THREE.Matrix3() }
+};
+
+const fullscreenMaterial = (fragmentShader, materialUniforms, defines = {}) => new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  vertexShader: FULLSCREEN_VERT,
+  fragmentShader,
+  uniforms: materialUniforms,
+  defines,
+  depthTest: false,
+  depthWrite: false
+});
+
+const fieldDefines = { FIELD_SIZE, FIELD_TILES, CAVITIES: CUTS * TRAIL };
+const fieldMaterial = fullscreenMaterial(FIELD_FRAG, uniforms, fieldDefines);
+
+// One small program per shape, plus a temporary one for the way between two shapes
+const programs = new Map();
+const compileScene = new THREE.Scene();
+const compileCamera = new THREE.Camera();
+const compileGeometry = new THREE.PlaneGeometry(2, 2);
+
+function programFor(from, to) {
+  const key = `${from.name}>${to.name}`;
+  let entry = programs.get(key);
+  if (!entry) {
+    const body = bodyGlsl(from, to);
+    entry = {
+      key,
+      transition: from !== to,
+      compiling: false,
+      floor: fullscreenMaterial(FLOOR_FRAG.replace('//BODY', () => body), uniforms),
+      scene: fullscreenMaterial(SCENE_FRAG.replace('//BODY', () => body), uniforms, {
+        FIELD_SIZE,
+        FIELD_TILES,
+        RAY_STEPS: PARAMS.raySteps,
+        REFLECT_STEPS: PARAMS.reflectionSteps
+      })
+    };
+    programs.set(key, entry);
+  }
+  return entry;
+}
+
+// Frees the programs of finished or abandoned transitions
+function dropTransitions() {
+  for (const entry of programs.values()) {
+    if (!entry.transition || entry.compiling) continue;
+    entry.floor.dispose(); entry.scene.dispose();
+    programs.delete(entry.key);
+  }
+}
+
+// Compiles in the background while the current shape keeps moving
+function compilePrograms(entries) {
+  compileScene.clear();
+  for (const entry of entries) {
+    entry.compiling = true;
+    for (const material of [entry.floor, entry.scene]) compileScene.add(new THREE.Mesh(compileGeometry, material));
+  }
+  return renderer.compileAsync(compileScene, compileCamera).catch((error) => console.error(error))
+    .then(() => { for (const entry of entries) entry.compiling = false; });
+}
+
+const temporalUniforms = {
+  tScene: { value: null },
+  tHistory: { value: null },
+  uResolution: uniforms.uResolution,
+  uOutput: { value: new THREE.Vector2(1, 1) },
+  uJitter: uniforms.uJitter,
+  uCamPos: uniforms.uCamPos,
+  uCamMat: uniforms.uCamMat,
+  uTanFov: uniforms.uTanFov,
+  uPrevCamPos: { value: new THREE.Vector3() },
+  uPrevCamMat: { value: new THREE.Matrix3() },
+  uPrevTanFov: { value: 0.25 },
+  uKeep: { value: 0 }
+};
+const temporalMaterial = fullscreenMaterial(TEMPORAL_FRAG, temporalUniforms);
+const copyMaterial = fullscreenMaterial(COPY_FRAG, { tScene: { value: null } });
+const finalMaterial = fullscreenMaterial(FINAL_FRAG, {
+  tDiffuse: { value: null },
+  uSharpen: { value: 0 },
+  uSeed: { value: 0 },
+  toneMappingExposure: { value: 1 }
+});
+
+const hdrTarget = (width, height, filter, count = 1) => new THREE.WebGLRenderTarget(width, height, {
+  type: THREE.HalfFloatType, minFilter: filter, magFilter: filter, depthBuffer: false, count
+});
+
+const halton = (index, base) => {
+  let f = 1, r = 0;
+  for (let i = index; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base); }
+  return r;
+};
+const JITTER = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
+
+// Volume bake, floor shadow, ray marching at the current scale, temporal reconstruction
+class StrataPass extends Pass {
+  constructor() {
+    super();
+    this.needsSwap = true;
+    this.quad = new FullScreenQuad(copyMaterial);
+    const size = FIELD_SIZE * FIELD_TILES;
+    this.field = hdrTarget(size, size, THREE.LinearFilter, 2);
+    this.floor = hdrTarget(96, 96, THREE.LinearFilter);
+    this.scene = hdrTarget(1, 1, THREE.NearestFilter);
+    this.history = [hdrTarget(1, 1, THREE.LinearFilter), hdrTarget(1, 1, THREE.LinearFilter)];
+    this.width = this.height = 1;
+    this.frame = 0;
+    this.restart = true;
+    uniforms.uFieldCut.value = this.field.textures[0];
+    uniforms.uFieldFlow.value = this.field.textures[1];
+    uniforms.uFloor.value = this.floor.texture;
+    temporalUniforms.tScene.value = this.scene.texture;
+  }
+
+  setSize(width, height) {
+    this.width = width; this.height = height;
+    this.scene.setSize(width, height);
+    this.history.forEach((target) => target.setSize(width, height));
+    temporalUniforms.uOutput.value.set(width, height);
+    this.restart = true;
+  }
+
+  // Scale changes only move the viewport, no buffers are reallocated
+  draw(rendererRef, material, target) {
+    this.quad.material = material;
+    rendererRef.setRenderTarget(target);
+    this.quad.render(rendererRef);
+  }
+
+  render(rendererRef, writeBuffer) {
+    const scale = quality.scale;
+    const w = Math.max(16, Math.round(this.width * scale));
+    const h = Math.max(16, Math.round(this.height * scale));
+    uniforms.uResolution.value.set(w, h);
+    this.scene.viewport.set(0, 0, w, h);
+    this.scene.scissor.set(0, 0, w, h);
+
+    const jitter = PARAMS.temporalAA ? JITTER[this.frame++ % JITTER.length] : [0, 0];
+    uniforms.uJitter.value.set(jitter[0], jitter[1]);
+    uniforms.uDetail.value = PARAMS.temporalAA ? Math.sqrt(scale) : 1;
+    temporalUniforms.uKeep.value = PARAMS.temporalAA && !this.restart ? 1 : 0;
+    this.restart = false;
+
+    this.draw(rendererRef, fieldMaterial, this.field);
+    const program = programFor(morph.from, morph.to);
+    this.draw(rendererRef, program.floor, this.floor);
+    this.draw(rendererRef, program.scene, this.scene);
+
+    const [past, next] = this.history;
+    temporalUniforms.tHistory.value = past.texture;
+    this.draw(rendererRef, temporalMaterial, next);
+    copyMaterial.uniforms.tScene.value = next.texture;
+    this.draw(rendererRef, copyMaterial, writeBuffer);
+    this.history[0] = next; this.history[1] = past;
+
+    temporalUniforms.uPrevCamPos.value.copy(uniforms.uCamPos.value);
+    temporalUniforms.uPrevCamMat.value.copy(uniforms.uCamMat.value);
+    temporalUniforms.uPrevTanFov.value = uniforms.uTanFov.value;
+  }
+
+  dispose() {
+    [this.field, this.floor, this.scene, ...this.history].forEach((target) => target.dispose());
+    this.quad.dispose();
+  }
+}
+
+class FinalPass extends Pass {
+  constructor() {
+    super();
+    this.needsSwap = false;
+    this.quad = new FullScreenQuad(finalMaterial);
+  }
+  render(rendererRef, writeBuffer, readBuffer) {
+    finalMaterial.uniforms.tDiffuse.value = readBuffer.texture;
+    finalMaterial.uniforms.uSharpen.value = PARAMS.temporalAA ? 0.12 + 0.16 * (1 - quality.scale) : 0;
+    rendererRef.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(rendererRef);
+  }
+  dispose() { this.quad.dispose(); }
+}
+
+// ============================================================
+//  Adaptive quality: holds the frame budget with headroom for the rest of the page
+// ============================================================
+const MIN_SCALE = 0.4;
+const quality = { scale: PARAMS.renderScale, warmup: 8, time: 0, frames: 0, gpuSum: 0, gpuCount: 0, calm: 0, ceiling: 1, ceilingAge: 0 };
+const gl = renderer.getContext();
+const timerExt = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+let timerQuery = null, timerBusy = false;
+
+function beginGpuTimer() {
+  if (!timerExt || timerBusy) return false;
+  timerQuery = timerQuery || gl.createQuery();
+  gl.beginQuery(timerExt.TIME_ELAPSED_EXT, timerQuery);
+  return true;
+}
+function endGpuTimer(started) {
+  if (started) { gl.endQuery(timerExt.TIME_ELAPSED_EXT); timerBusy = true; }
+}
+function pollGpuTimer() {
+  if (!timerBusy || !gl.getQueryParameter(timerQuery, gl.QUERY_RESULT_AVAILABLE)) return;
+  timerBusy = false;
+  if (gl.getParameter(timerExt.GPU_DISJOINT_EXT)) return;
+  quality.gpuSum += gl.getQueryParameter(timerQuery, gl.QUERY_RESULT) / 1e6;
+  quality.gpuCount++;
+}
+
+function updateQuality(elapsed) {
+  if (!PARAMS.adaptiveQuality) { quality.scale = PARAMS.renderScale; return; }
+  const q = quality;
+  if (q.warmup > 0) {                                  // shader compilation is not a slow frame
+    q.warmup--; q.time = q.frames = q.gpuSum = q.gpuCount = 0;
+    return;
+  }
+  q.time += elapsed; q.frames++;
+  if (q.time < 600 || q.frames < 6) return;
+  const interval = q.time / q.frames;
+  const period = 1000 / (PARAMS.fpsLimit === '30' ? 30 : 60);
+  const top = PARAMS.renderScale;
+  let next = q.scale;
+  if (q.gpuCount > 0) {
+    // Measured GPU time: aim at about 60% of the frame
+    const gpu = q.gpuSum / q.gpuCount;
+    const wanted = q.scale * Math.sqrt(period * 0.6 / Math.max(gpu, 0.05));
+    if (gpu > period * 0.75 || interval > period * 1.3) next = Math.max(Math.min(wanted, q.scale * 0.92), q.scale * 0.65);
+    else if (gpu < period * 0.45) next = Math.min(wanted, q.scale * 1.1);
+  } else {
+    // No timer: react to missed frames, climb back carefully
+    q.ceilingAge += q.time;
+    if (q.ceilingAge > 60000) { q.ceiling = 1; q.ceilingAge = 0; }
+    if (interval > period * 1.2) {
+      q.ceiling = q.scale * 0.97; q.ceilingAge = 0; q.calm = 0;
+      next = q.scale * Math.max(0.7, Math.sqrt(period / interval));
+    } else if (++q.calm > 6) { q.calm = 0; next = Math.min(q.scale * 1.08, q.ceiling); }
+  }
+  q.scale = THREE.MathUtils.clamp(next, Math.min(MIN_SCALE, top), top);
+  q.time = q.frames = q.gpuSum = q.gpuCount = 0;
+}
+
+const composer = new EffectComposer(renderer, hdrTarget(1, 1, THREE.LinearFilter));
+const strataPass = new StrataPass();
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(1, 1), PARAMS.bloomStrength, PARAMS.bloomRadius, PARAMS.bloomThreshold
+);
+composer.addPass(strataPass);
+composer.addPass(bloomPass);
+composer.addPass(new FinalPass());
+
+// ============================================================
+//  Orientation: auto spin + pointer drag with inertia
+// ============================================================
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const WORLD_RIGHT = new THREE.Vector3(1, 0, 0);
+const poseQuat = new THREE.Quaternion();                 // resting pose of the current shape
+const dragQuat = new THREE.Quaternion();
+const spinQuat = new THREE.Quaternion();
+const stepQuat = new THREE.Quaternion();
+const objectQuat = new THREE.Quaternion();
+const inverseQuat = new THREE.Quaternion();
+const cameraQuat = new THREE.Quaternion();
+const identityQuat = new THREE.Quaternion();
+const tempQuat = new THREE.Quaternion();
+const tempEuler = new THREE.Euler();
+const tempMat4 = new THREE.Matrix4();
+const tempVec = new THREE.Vector3();
+const camWorld = new THREE.Vector3();
+const pointer = { id: -1, x: 0, y: 0, dx: 0, dy: 0 };
+const angular = { x: 0, y: 0 };
+let spinAngle = 0.72;
+let resetting = false;
+
+// One pointer rotates, two pointers zoom
+const touches = new Map();
+const zoom = { distance: PARAMS.camDistance, spread: 0, control: null };
+const MIN_DISTANCE = 3.2, MAX_DISTANCE = 16;
+
+function zoomBy(factor) {
+  if (!PARAMS.zoomEnabled || !Number.isFinite(factor)) return;
+  PARAMS.camDistance = THREE.MathUtils.clamp(PARAMS.camDistance * factor, MIN_DISTANCE, MAX_DISTANCE);
+  zoom.control?.updateDisplay();
+}
+
+function touchSpread() {
+  const [a, b] = touches.values();
+  return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
+}
+
+function startDrag(id, x, y) {
+  pointer.id = id;
+  pointer.x = x; pointer.y = y;
+  pointer.dx = pointer.dy = 0;
+  canvas.classList.add('dragging');
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (touches.size >= 2) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  canvas.setPointerCapture(e.pointerId);
+  resetting = false;
+  if (touches.size === 2) {
+    pointer.id = -1;                                   // the pinch takes over from the rotation
+    angular.x = angular.y = 0;
+    zoom.spread = touchSpread();
+  } else startDrag(e.pointerId, e.clientX, e.clientY);
+});
+canvas.addEventListener('pointermove', (e) => {
+  const touch = touches.get(e.pointerId);
+  if (!touch) return;
+  touch.x = e.clientX; touch.y = e.clientY;
+  if (touches.size === 2) {
+    const spread = touchSpread();
+    zoomBy(Math.pow(zoom.spread / spread, PARAMS.zoomSpeed));
+    zoom.spread = spread;
+  } else if (e.pointerId === pointer.id) {
+    pointer.dx += e.clientX - pointer.x;
+    pointer.dy += e.clientY - pointer.y;
+    pointer.x = e.clientX; pointer.y = e.clientY;
+  }
+});
+const endDrag = (e) => {
+  if (!touches.delete(e.pointerId)) return;
+  pointer.id = -1;
+  canvas.classList.remove('dragging');
+  // The finger that stays goes on rotating from where it is
+  for (const [id, touch] of touches) startDrag(id, touch.x, touch.y);
+};
+canvas.addEventListener('wheel', (e) => {
+  if (!PARAMS.zoomEnabled) return;                     // the page scrolls as usual
+  e.preventDefault();
+  const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+  // Trackpad pinches arrive as ctrl + wheel with small steps
+  const step = THREE.MathUtils.clamp(pixels * (e.ctrlKey ? 0.01 : 0.0011), -0.35, 0.35);
+  zoomBy(Math.exp(step * PARAMS.zoomSpeed));
+}, { passive: false });
+
+function updateZoom(dt) {
+  const gap = PARAMS.camDistance - zoom.distance;
+  if (gap === 0) return;
+  zoom.distance = Math.abs(gap) < 0.0005 ? PARAMS.camDistance : zoom.distance + gap * (1 - Math.exp(-dt * 9));
+  updateCamera();
+}
+
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+function updateOrientation(dt, spinDt) {
+  if (dt > 0) {
+    if (pointer.id !== -1) {
+      const k = PARAMS.dragSensitivity * 0.0055 / dt;
+      const blend = 1 - Math.exp(-dt * 16);
+      angular.y += (pointer.dx * k - angular.y) * blend;
+      angular.x += (pointer.dy * k - angular.x) * blend;
+      pointer.dx = pointer.dy = 0;
+    } else {
+      const decay = Math.exp(-dt / Math.max(0.05, PARAMS.dragInertia * 0.6));
+      angular.x *= decay;
+      angular.y *= decay;
+    }
+    angular.x = THREE.MathUtils.clamp(angular.x, -12, 12);
+    angular.y = THREE.MathUtils.clamp(angular.y, -12, 12);
+    stepQuat.setFromAxisAngle(WORLD_UP, angular.y * dt);
+    dragQuat.premultiply(stepQuat);
+    // Pitch around the screen-horizontal axis
+    stepQuat.setFromAxisAngle(WORLD_RIGHT, angular.x * dt);
+    dragQuat.premultiply(stepQuat).normalize();
+    if (resetting) {
+      dragQuat.slerp(identityQuat, 1 - Math.exp(-dt * 4));
+      if (dragQuat.angleTo(identityQuat) < 0.001) resetting = false;
+    }
+    spinAngle += spinDt * PARAMS.spinSpeed;
+  }
+  spinQuat.setFromAxisAngle(WORLD_UP, spinAngle);
+  objectQuat.copy(dragQuat).multiply(spinQuat).multiply(poseQuat);
+  inverseQuat.copy(objectQuat).invert();
+  uniforms.uObjToWorld.value.setFromMatrix4(tempMat4.makeRotationFromQuaternion(objectQuat));
+  tempQuat.copy(inverseQuat).multiply(cameraQuat);
+  uniforms.uCamMat.value.setFromMatrix4(tempMat4.makeRotationFromQuaternion(tempQuat));
+  uniforms.uCamPos.value.copy(camWorld).applyQuaternion(inverseQuat);
+}
+
+// ============================================================
+//  Shapes: the solid melts from one form into the next
+// ============================================================
+const poseOf = (shape) => new THREE.Quaternion().setFromEuler(
+  new THREE.Euler(...shape.tilt.map(THREE.MathUtils.degToRad), 'XYZ')
+);
+for (const [name, shape] of Object.entries(SHAPES)) { shape.name = name; shape.pose = poseOf(shape); }
+const morph = { from: SHAPES[PARAMS.shape], to: SHAPES[PARAMS.shape], t: 0, cut: 1, loading: null };
+
+function updateShape(dt) {
+  const wanted = SHAPES[PARAMS.shape];
+  if (morph.from === morph.to && wanted !== morph.from) {
+    if (morph.loading?.to !== wanted) {
+      const loading = { to: wanted, ready: false };
+      morph.loading = loading;
+      compilePrograms([programFor(morph.from, wanted), programFor(wanted, wanted)]).then(() => { loading.ready = true; });
+    } else if (morph.loading.ready) {
+      morph.loading = null;
+      morph.to = wanted; morph.t = 0;
+      quality.warmup = 8;
+    }
+  }
+  if (morph.from !== morph.to) {
+    // A newer choice waits for the running morph, which then hurries up
+    const hurry = wanted === morph.to ? 1 : 3;
+    morph.t += dt * hurry / Math.max(0.05, PARAMS.morphTime);
+    if (morph.t >= 1) {
+      morph.from = morph.to; morph.t = 0;
+      dropTransitions();
+    }
+  }
+  const { from, to } = morph;
+  const k = morph.t * morph.t * morph.t * (morph.t * (morph.t * 6 - 15) + 10);
+  const lerp = THREE.MathUtils.lerp;
+  uniforms.uMorph.value = k;
+  uniforms.uInner.value.set(from.inner, to.inner);
+  uniforms.uScale.value = lerp(from.inner, to.inner, k);
+  morph.cut = lerp(from.cut, to.cut, k);
+  uniforms.uBlend.value = 0.34 * morph.cut;
+  const moving = from !== to;
+  for (let i = 0; i < 3; i++) {
+    const size = moving ? Math.max(from.bound[i], to.bound[i]) : from.bound[i];
+    uniforms.uBound.value.setComponent(i, size + 0.004);
+    uniforms.uVolume.value.setComponent(i, size + 0.06);
+  }
+  poseQuat.slerpQuaternions(from.pose, to.pose, k);
+}
+
+// ============================================================
+//  Invisible cutters glide in world space; the lacquer opens and heals
+// ============================================================
+const CUT_PATHS = [
+  { cavity: 0.80, f: [0.31, 0.23, 0.19], p: [0.4, 1.1, 0.0], a: [0.80, 0.60, 0.28], c: [0.05, 0.22, 0.86] },
+  { cavity: 0.54, f: [0.27, 0.37, 0.22], p: [3.4, 4.2, 1.3], a: [0.95, 0.70, 0.45], c: [0.00, 0.05, 0.62] },
+  { cavity: 0.35, f: [0.53, 0.44, 0.35], p: [1.9, 0.3, 2.6], a: [1.00, 0.85, 0.50], c: [0.00, 0.15, 0.66] },
+  { cavity: 0.62, f: [0.21, 0.29, 0.26], p: [5.2, 2.7, 4.4], a: [1.05, 0.45, 0.80], c: [0.00, 0.62, -0.10] }
+];
+let cutTime = 0;
+let trailReady = false;
+
+function updateCuts(dt) {
+  cutTime += dt * PARAMS.cutSpeed;
+  const cavities = uniforms.uCavity.value;
+  for (let i = 0; i < CUTS; i++) {
+    const s = CUT_PATHS[i];
+    tempVec.set(
+      s.c[0] + s.a[0] * Math.sin(cutTime * s.f[0] + s.p[0]),
+      s.c[1] + s.a[1] * Math.sin(cutTime * s.f[1] + s.p[1]),
+      s.c[2] + s.a[2] * Math.sin(cutTime * s.f[2] + s.p[2])
+    ).applyQuaternion(inverseQuat);
+    // The first node opens the material, the rest follow like a slowly closing wake
+    let px = tempVec.x, py = tempVec.y, pz = tempVec.z;
+    for (let k = 0; k < TRAIL; k++) {
+      const node = cavities[i * TRAIL + k];
+      const lag = k === 0 ? 0.03 : PARAMS.healTime * 0.42;
+      const blend = trailReady ? 1 - Math.exp(-dt / Math.max(lag, 0.001)) : 1;
+      node.x += (px - node.x) * blend;
+      node.y += (py - node.y) * blend;
+      node.z += (pz - node.z) * blend;
+      node.w = s.cavity * PARAMS.cavitySize * morph.cut * (1 - 0.20 * k);
+      px = node.x; py = node.y; pz = node.z;
+    }
+  }
+  trailReady = true;
+}
+
+// ============================================================
+//  Resize and camera
+// ============================================================
+function updateCamera() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  uniforms.uTanFov.value = Math.tan(THREE.MathUtils.degToRad(PARAMS.fov) * 0.5);
+  const fit = Math.max(1, Math.min(2.1, 0.98 / aspect));     // keep the object inside narrow screens
+  tempEuler.set(-THREE.MathUtils.degToRad(PARAMS.camElevation), 0, 0);
+  cameraQuat.setFromEuler(tempEuler);
+  camWorld.set(0, 0, zoom.distance * fit).applyQuaternion(cameraQuat);
+  camWorld.y -= 0.12;
+  tempEuler.set(0, 0, THREE.MathUtils.degToRad(PARAMS.camRoll));
+  cameraQuat.multiply(tempQuat.setFromEuler(tempEuler));
+}
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, PARAMS.maxDpr);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setPixelRatio(dpr);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  updateCamera();
+}
+window.addEventListener('resize', resize);
+
+// ============================================================
+//  Parameters to uniforms
+// ============================================================
+function applyParams() {
+  const u = uniforms;
+  u.uRim.value = PARAMS.rimSoftness;
+  u.uEdge.value = PARAMS.edgeRadius;
+  u.uAbstract.value = PARAMS.abstraction;
+  u.uFlowScale.value = PARAMS.flowScale;
+  u.uFold.value = PARAMS.foldDepth;
+  u.uSheen.value = PARAMS.silkSheen;
+  u.uSheets.value = PARAMS.sheetCount;
+  u.uCoat.value = PARAMS.clearcoat;
+  u.uMetalRough.value = PARAMS.metalRoughness;
+  u.uRelief.value = PARAMS.inlayRelief;
+  u.uGlow.value = PARAMS.innerGlow;
+  u.uBackdrop.value.set(PARAMS.backdropColor);
+  u.uKey.value = PARAMS.keyLight;
+  u.uRimLight.value = PARAMS.rimLight;
+  u.uFill.value = PARAMS.fillLight;
+  u.uShadow.value = PARAMS.shadowStrength;
+  u.uLightRot.value.setFromMatrix4(tempMat4.makeRotationY(THREE.MathUtils.degToRad(PARAMS.lightAngle)));
+  bloomPass.strength = PARAMS.bloomStrength;
+  bloomPass.radius = PARAMS.bloomRadius;
+  bloomPass.threshold = PARAMS.bloomThreshold;
+  bloomPass.enabled = PARAMS.bloomStrength > 0;
+  finalMaterial.uniforms.toneMappingExposure.value = PARAMS.exposure;
+  updateCamera();
+}
+
+function rebuildShader() {
+  for (const { scene } of programs.values()) {
+    scene.defines.RAY_STEPS = PARAMS.raySteps;
+    scene.defines.REFLECT_STEPS = PARAMS.reflectionSteps;
+    scene.needsUpdate = true;
+  }
+  quality.warmup = 8;
+}
+
+// ============================================================
+//  GUI
+// ============================================================
+const gui = new GUI({ title: 'Settings' });
+const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());
+const actions = {
+  resetZoom: () => { PARAMS.camDistance = DEFAULTS.camDistance; zoom.control.updateDisplay(); },
+  resetRotation: () => { resetting = true; angular.x = angular.y = 0; },
+  resetDefaults: () => {
+    Object.assign(PARAMS, DEFAULTS);
+    refreshGui(); applyParams(); buildLayers(); rebuildShader(); resize();
+  }
+};
+
+gui.add(PARAMS, 'shape', Object.keys(SHAPES)).name('Shape');
+gui.add(PARAMS, 'morphTime', 0.1, 5, 0.1).name('Morph Time');
+
+const fCamera = gui.addFolder('Camera');
+zoom.control = fCamera.add(PARAMS, 'camDistance', MIN_DISTANCE, MAX_DISTANCE, 0.01).name('Distance');
+fCamera.add(PARAMS, 'zoomEnabled').name('Scroll and Pinch Zoom');
+fCamera.add(PARAMS, 'zoomSpeed', 0.2, 3, 0.05).name('Zoom Speed');
+fCamera.add(actions, 'resetZoom').name('Reset Zoom');
+fCamera.add(PARAMS, 'camElevation', -10, 80, 0.5).name('Elevation');
+fCamera.add(PARAMS, 'camRoll', -45, 45, 0.5).name('Roll');
+fCamera.add(PARAMS, 'fov', 15, 60, 0.5).name('FOV');
+
+const fAnimation = gui.addFolder('Animation');
+fAnimation.add(PARAMS, 'timeScale', 0, 2, 0.01).name('Time Scale');
+fAnimation.add(PARAMS, 'spinSpeed', -1, 1, 0.01).name('Spin Speed');
+fAnimation.add(PARAMS, 'cutSpeed', 0, 3, 0.01).name('Cut Speed');
+fAnimation.add(PARAMS, 'healTime', 0.05, 3, 0.05).name('Healing Time');
+fAnimation.add(PARAMS, 'flowSpeed', 0, 3, 0.01).name('Flow Speed');
+const fMouse = fAnimation.addFolder('Mouse Rotation');
+fMouse.add(PARAMS, 'dragSensitivity', 0.2, 3, 0.05).name('Sensitivity');
+fMouse.add(PARAMS, 'dragInertia', 0, 5, 0.05).name('Inertia');
+fMouse.add(actions, 'resetRotation').name('Reset Rotation');
+
+const fGeometry = gui.addFolder('Geometry');
+fGeometry.add(PARAMS, 'cavitySize', 0.4, 1.5, 0.01).name('Cavity Size');
+fGeometry.add(PARAMS, 'rimSoftness', 0.005, 0.2, 0.001).name('Rim Softness');
+fGeometry.add(PARAMS, 'edgeRadius', 0.005, 0.2, 0.001).name('Edge Radius');
+fGeometry.add(PARAMS, 'abstraction', 0, 2, 0.01).name('Abstraction');
+fGeometry.add(PARAMS, 'flowScale', 0.3, 2.5, 0.01).name('Flow Scale');
+fGeometry.add(PARAMS, 'foldDepth', 0, 2, 0.01).name('Fold Depth');
+fGeometry.add(PARAMS, 'sheetCount', 4, 24, 1).name('Silk Sheets').onChange(buildLayers);
+
+const fMaterial = gui.addFolder('Material');
+fMaterial.add(PARAMS, 'clearcoat', 0, 2, 0.01).name('Clear Coat');
+fMaterial.add(PARAMS, 'metalRoughness', 0, 1, 0.01).name('Metal Roughness');
+fMaterial.add(PARAMS, 'inlayRelief', 0, 2, 0.01).name('Inlay Relief');
+fMaterial.add(PARAMS, 'silkSheen', 0, 2, 0.01).name('Silk Sheen');
+fMaterial.add(PARAMS, 'innerGlow', 0, 3, 0.01).name('Inner Glow');
+fMaterial.add(PARAMS, 'goldAmount', 0, 1, 0.01).name('Metal Leaf Amount').onChange(buildLayers);
+
+const fColors = gui.addFolder('Colors');
+fColors.add(PARAMS, 'palette', Object.keys(PALETTES)).name('Palette').onChange((name) => {
+  Object.assign(PARAMS, PALETTES[name]);
+  refreshGui(); buildLayers(); applyParams();
+});
+fColors.addColor(PARAMS, 'outerColor').name('Outer Lacquer').onChange(buildLayers);
+fColors.addColor(PARAMS, 'stop1Color').name('Layer Color 1').onChange(buildLayers);
+fColors.addColor(PARAMS, 'stop2Color').name('Layer Color 2').onChange(buildLayers);
+fColors.addColor(PARAMS, 'stop3Color').name('Layer Color 3').onChange(buildLayers);
+fColors.addColor(PARAMS, 'stop4Color').name('Layer Color 4').onChange(buildLayers);
+fColors.addColor(PARAMS, 'metalColor').name('Metal Leaf').onChange(buildLayers);
+fColors.addColor(PARAMS, 'backdropColor').name('Backdrop');
+
+const fLighting = gui.addFolder('Lighting');
+fLighting.add(PARAMS, 'keyLight', 0, 3, 0.01).name('Key Light');
+fLighting.add(PARAMS, 'rimLight', 0, 3, 0.01).name('Side Lights');
+fLighting.add(PARAMS, 'fillLight', 0, 3, 0.01).name('Fill Light');
+fLighting.add(PARAMS, 'shadowStrength', 0, 1, 0.01).name('Floor Shadow');
+fLighting.add(PARAMS, 'lightAngle', -180, 180, 1).name('Light Angle');
+
+const fPost = gui.addFolder('Post Processing');
+fPost.add(PARAMS, 'exposure', 0.2, 3, 0.01).name('Exposure');
+fPost.add(PARAMS, 'bloomStrength', 0, 1.5, 0.01).name('Bloom Strength');
+fPost.add(PARAMS, 'bloomRadius', 0, 1, 0.01).name('Bloom Radius');
+fPost.add(PARAMS, 'bloomThreshold', 0, 2, 0.01).name('Bloom Threshold');
+
+const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+const stats = {
+  fps: 0,
+  scale: PARAMS.renderScale,
+  gpu: debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : 'Unknown'
+};
+if (/swiftshader|llvmpipe|software|basic render/i.test(stats.gpu)) {
+  console.warn('Hardware acceleration is off: the CPU is drawing this scene. Enable it in the browser settings.');
+}
+const fPerformance = gui.addFolder('Performance');
+fPerformance.add(PARAMS, 'adaptiveQuality').name('Adaptive Quality');
+fPerformance.add(PARAMS, 'renderScale', 0.4, 1, 0.05).name('Max Render Scale');
+fPerformance.add(PARAMS, 'temporalAA').name('Temporal AA');
+fPerformance.add(PARAMS, 'maxDpr', 0.5, 2, 0.05).name('DPR').onFinishChange(resize);
+fPerformance.add(PARAMS, 'raySteps', 40, 160, 5).name('Ray Steps').onFinishChange(rebuildShader);
+fPerformance.add(PARAMS, 'reflectionSteps', 8, 80, 4).name('Reflection Steps').onFinishChange(rebuildShader);
+fPerformance.add(PARAMS, 'fpsLimit', ['Off', '30', '60']).name('FPS Limit');
+fPerformance.add(stats, 'fps').name('FPS').listen().disable();
+fPerformance.add(stats, 'scale').name('Current Scale').listen().disable();
+fPerformance.add(stats, 'gpu').name('GPU').disable();
+
+gui.add(actions, 'resetDefaults').name('Reset Defaults');
+gui.onChange(applyParams);
+gui.foldersRecursive().forEach((f) => f.close());
+gui.close();
+
+// ============================================================
+//  Animation loop
+// ============================================================
+let lastTime = performance.now();
+let fpsTime = 0, fpsFrames = 0, frameIndex = 0;
+
+document.addEventListener('visibilitychange', () => { lastTime = performance.now(); quality.time = quality.frames = 0; });
+
+// Embedded pages: stop drawing while the canvas is scrolled out of view
+let onScreen = true;
+new IntersectionObserver((entries) => {
+  onScreen = entries[entries.length - 1].isIntersecting;
+  lastTime = performance.now();
+}).observe(canvas);
+
+function animate() {
+  const now = performance.now();
+  const elapsed = now - lastTime;
+  // The margin picks an even divisor of the display rate: 144 Hz gives 72, 120 Hz gives 60
+  if (!onScreen || (PARAMS.fpsLimit !== 'Off' && elapsed < 600 / Number(PARAMS.fpsLimit))) return;
+  lastTime = now;
+
+  const realDt = Math.min(elapsed / 1000, 0.1);   // no jump after a hidden tab
+  const dt = realDt * PARAMS.timeScale;
+
+  updateShape(realDt);
+  updateZoom(realDt);
+  updateOrientation(realDt, dt);
+  updateCuts(dt);
+  uniforms.uFlowTime.value += dt * PARAMS.flowSpeed;
+  finalMaterial.uniforms.uSeed.value = (frameIndex++ % 64) * 1.37;
+
+  pollGpuTimer();
+  updateQuality(elapsed);
+  const timing = beginGpuTimer();
+  composer.render(realDt);
+  endGpuTimer(timing);
+
+  fpsTime += elapsed; fpsFrames++;
+  if (fpsTime > 500) {
+    stats.fps = Math.round(fpsFrames * 1000 / fpsTime);
+    stats.scale = Number(quality.scale.toFixed(2));
+    fpsTime = 0; fpsFrames = 0;
+  }
+}
+
+buildLayers();
+applyParams();
+resize();
+renderer.setAnimationLoop(animate);
+</script>
+</body>
+</html>
